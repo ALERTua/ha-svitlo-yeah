@@ -181,6 +181,15 @@ class TestDtekAPIBaseGroups:
         }
         assert api.get_dtek_region_groups() == ["1.1", "2.1", "x"]
 
+    def test_a_group_with_a_digit_that_is_not_ascii_goes_last(self, api):
+        """int() cannot read a digit such as ², so such a group sorts by its text."""
+        api.data = {
+            "data": {
+                TEST_TIMESTAMP: {key: {} for key in ["GPV2.1", "GPV1.²", "GPV1.1"]}
+            }
+        }
+        assert api.get_dtek_region_groups() == ["1.1", "2.1", "1.²"]
+
 
 class TestDtekAPIBaseGroupLabels:
     """Test get_dtek_region_group_labels method."""
