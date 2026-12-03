@@ -5,12 +5,14 @@ The entities keep the old schedule while the source does not answer, as AGENTS.m
 tells in «Old states until new data». This time shows how old that schedule is.
 """
 
+import asyncio
 from datetime import UTC, datetime, timedelta
 
 import pytest
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import STATE_UNKNOWN, EntityCategory, Platform
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import storage
 from homeassistant.util import dt as dt_utils
 from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
 
@@ -184,6 +186,53 @@ async def test_answers_every_poll_still_write_the_time_after_the_delay(
     kept = dt_utils.parse_datetime(hass_storage[key]["data"][LAST_SOURCE_ANSWER])
     assert kept >= start + timedelta(hours=1)
     assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_an_unload_during_a_save_keeps_the_new_schedule(
+    hass, aioclient_mock, hass_storage, freezer, monkeypatch
+):
+    """An unload while a new schedule writes does not write the older data after it."""
+    start = datetime(2026, 12, 3, 9, 0, tzinfo=UTC)
+    freezer.move_to(start)
+    dtek_answers(aioclient_mock, fact_with_an_outage_today(start))
+    entry = _entry(hass)
+    coordinator = await _set_up(hass, entry)
+    # An answer that moves only the time leaves a waiting save
+    freezer.move_to(start + timedelta(minutes=15))
+    await coordinator.async_refresh()
+
+    io_class = storage._FileStoreIO
+    write = io_class.async_write
+    writing = asyncio.Event()
+    release = asyncio.Event()
+
+    async def slow_write(self, mode, json_data):
+        writing.set()
+        await release.wait()
+        await write(self, mode, json_data)
+
+    monkeypatch.setattr(io_class, "async_write", slow_write)
+    freezer.move_to(start + timedelta(minutes=30))
+    new_fact = fact_with_an_outage_today(start + timedelta(minutes=30))
+    aioclient_mock.clear_requests()
+    dtek_answers(aioclient_mock, new_fact)
+    poll = hass.async_create_task(coordinator.async_refresh())
+    # The frozen clock stops each timer, so the test lets the loop run step by step
+    for _ in range(100):
+        if writing.is_set():
+            break
+        await asyncio.sleep(0)
+    assert writing.is_set()
+
+    unload = hass.async_create_task(hass.config_entries.async_unload(entry.entry_id))
+    for _ in range(100):
+        await asyncio.sleep(0)
+    release.set()
+    await poll
+    assert await unload
+    await hass.async_block_till_done()
+
+    assert hass_storage[store_key(entry.entry_id)]["data"]["source"]["fact"] == new_fact
 
 
 async def test_a_waiting_time_does_not_bring_back_a_removed_store(

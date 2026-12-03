@@ -275,13 +275,15 @@ class IntegrationCoordinator[ApiT: OutageApi, ProviderIdT: str | int](
             # async_delay_save moves the waiting save later, so only the first call
             # starts it, and the save writes the newest data when its time comes.
             self._waiting = data
+            self._stored = data
             if not self._save_waits:
                 self._save_waits = True
                 self._store.async_delay_save(self._take_waiting, ANSWER_TIME_SAVE_DELAY)
-        else:
-            await self._store.async_save(data)
-            self._save_waits = False
+            return
+        # Before the write, so that an unload meanwhile does not write older data
         self._stored = data
+        self._save_waits = False
+        await self._store.async_save(data)
 
     def _take_waiting(self) -> dict:
         """Give the waiting save its data, at the moment when it writes."""
