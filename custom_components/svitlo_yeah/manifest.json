@@ -1,10 +1,16 @@
 {
   "domain": "svitlo_yeah",
   "name": "Svitlo Yeah | Світло Є",
+  "categories": [
+    "local_services"
+  ],
   "codeowners": [
     "@alertua"
   ],
   "config_flow": true,
+  "connectivity": [
+    "cloud"
+  ],
   "documentation": "https://github.com/ALERTua/ha-svitlo-yeah",
   "integration_type": "service",
   "iot_class": "cloud_polling",
