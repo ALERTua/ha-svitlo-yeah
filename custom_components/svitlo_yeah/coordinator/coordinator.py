@@ -47,6 +47,11 @@ CHANGE_CHECK_WINDOW = dt.timedelta(days=7)
 
 # The version of the store that keeps the last data of an entry across a restart
 STORE_VERSION = 1
+# A save that changes only the time of the last answer waits this long, in seconds.
+# Home Assistant writes the waiting save at a normal stop. After a crash the kept
+# time is at most this much too old, so the data looks older than it is.
+ANSWER_TIME_SAVE_DELAY = 3600
+LAST_SOURCE_ANSWER = "last_source_answer"
 
 
 def group_not_listed_issue_id(entry_id: str) -> str:
@@ -75,6 +80,13 @@ def _ends_after(event: PlannedOutageEvent, now: dt.datetime) -> bool:
         return event.end > now
     # The date of an all-day event is a day in Kyiv
     return event.end > now.astimezone(TZ_UA).date()
+
+
+def _without_answer_time(data: dict | None) -> dict | None:
+    """Return the kept data without the time of the last answer of the source."""
+    if data is None:
+        return None
+    return {key: value for key, value in data.items() if key != LAST_SOURCE_ANSWER}
 
 
 def store_key(entry_id: str) -> str:
@@ -122,8 +134,12 @@ class IntegrationCoordinator[ApiT: OutageApi, ProviderIdT: str | int](
         self.group_listed: bool | None = None
         # Whether the last fetch got no answer, for the refresh button and the log
         self.last_fetch_failed = False
+        # When the source answered last, so that a user sees how old the data is
+        self.last_source_answer: dt.datetime | None = None
         self._store: Store[dict] | None = None
         self._stored: dict | None = None
+        # Whether a save that changes only the time of the last answer waits
+        self._save_waits = False
 
     def _required_setting(self, key: str, *, translation_key: str) -> Any:
         """
@@ -174,6 +190,9 @@ class IntegrationCoordinator[ApiT: OutageApi, ProviderIdT: str | int](
         )
         if changed := stored.get("outage_data_last_changed"):
             self.outage_data_last_changed = dt_utils.parse_datetime(changed)
+        # A store of an older version has no such time
+        if answered := stored.get(LAST_SOURCE_ANSWER):
+            self.last_source_answer = dt_utils.parse_datetime(answered)
         # After a Reconfigure, the kept answer is about another group
         if stored.get("group") == self.group:
             await self.async_fetch_translations()  # the repair issue names the provider
@@ -233,6 +252,9 @@ class IntegrationCoordinator[ApiT: OutageApi, ProviderIdT: str | int](
                 if self.outage_data_last_changed
                 else None
             ),
+            LAST_SOURCE_ANSWER: (
+                self.last_source_answer.isoformat() if self.last_source_answer else None
+            ),
         }
 
     async def _async_store_last_data(self, data: dict | None = None) -> None:
@@ -245,9 +267,30 @@ class IntegrationCoordinator[ApiT: OutageApi, ProviderIdT: str | int](
             return
         if data is None:
             data = self._last_data()
-        if data is not None and data != self._stored:
+        if data is None or data == self._stored:
+            return
+        if _without_answer_time(data) == _without_answer_time(self._stored):
+            # Each answer moves the time, so a save at each poll would write the
+            # file every few minutes
+            self._store.async_delay_save(lambda: data, ANSWER_TIME_SAVE_DELAY)
+            self._save_waits = True
+        else:
             await self._store.async_save(data)
-            self._stored = data
+            self._save_waits = False
+        self._stored = data
+
+    @override
+    async def async_shutdown(self) -> None:
+        """
+        Write a waiting save at once, when the entry unloads.
+
+        Else the waiting save of this coordinator can come after the save of the
+        reloaded entry, or after the removal of the store with the entry.
+        """
+        await super().async_shutdown()
+        if self._store is not None and self._save_waits and self._stored is not None:
+            await self._store.async_save(self._stored)
+            self._save_waits = False
 
     def _set_last_fetch_failed(self, *, failed: bool) -> None:
         """
@@ -256,6 +299,8 @@ class IntegrationCoordinator[ApiT: OutageApi, ProviderIdT: str | int](
         The entities keep the last data meanwhile, so these two info lines
         tell when the source stopped answering and when it answered again.
         """
+        if not failed:
+            self.last_source_answer = dt_utils.utcnow()
         if failed == self.last_fetch_failed:
             return
         if failed:

@@ -70,6 +70,7 @@ async def async_get_config_entry_diagnostics(
             repr(coordinator.last_exception) if coordinator.last_exception else None
         ),
         "last_fetch_failed": coordinator.last_fetch_failed,
+        "last_source_answer": _iso(coordinator.last_source_answer),
         "schedule_updated_on": _iso(coordinator.schedule_updated_on),
         "outage_data_last_changed": _iso(coordinator.outage_data_last_changed),
     }

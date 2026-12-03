@@ -200,6 +200,9 @@
       "next_connectivity": {
         "name": "Наступне відновлення"
       },
+      "last_source_answer": {
+        "name": "Остання відповідь джерела"
+      },
       "group": {
         "name": "Група"
       }
