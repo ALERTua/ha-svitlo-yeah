@@ -259,7 +259,7 @@
     "event_name_planned_outage": "Планове відключення",
     "event_name_scheduled_outage": "Графікове відключення",
     "event_name_emergency_outage": "Екстрене відключення",
-    "dtek_json_no_emergency": "Це джерело не повідомляє про аварійні відключення. У день аварійних відключень його графік може не діяти.",
+    "dtek_json_no_emergency": "Це джерело не повідомляє про аварійні відключення. Під час аварійних відключень світло можуть вимкнути поза цим графіком.",
     "group_changed_title": "Нова група Yasno",
     "group_changed_message": "Група Yasno для «{entry}» змінилася з {old_group} на {new_group}. Запис тепер показує графік нової групи.",
     "kyiv_region": "Київська Область",

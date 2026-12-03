@@ -259,7 +259,7 @@
     "event_name_planned_outage": "Planned Outage",
     "event_name_scheduled_outage": "Scheduled Outage",
     "event_name_emergency_outage": "Emergency Outage",
-    "dtek_json_no_emergency": "This source gives no emergency state. On a day of emergency outages, its schedule can be not in force.",
+    "dtek_json_no_emergency": "This source gives no emergency state. During emergency outages, the power can go off outside this schedule.",
     "group_changed_title": "New Yasno group",
     "group_changed_message": "The Yasno group of «{entry}» changed from {old_group} to {new_group}. The entry now shows the schedule of the new group.",
     "kyiv_region": "Kyiv Oblast",

@@ -40,7 +40,7 @@ providing outage calendars, countdown timers, and status updates.
 | **Cherkasy and Oblast**        | ChOE     | [yaroslav2901/OE_OUTAGE_DATA](https://github.com/yaroslav2901/OE_OUTAGE_DATA/blob/main/data/Cherkasyoblenergo.json)                                                                                                                     |
 | **Vinnytsia and Oblast**       | VOE      | [olnet93/gpv-voe-vinnytsia](https://github.com/olnet93/gpv-voe-vinnytsia/blob/main/data/Vinnytsiaoblenerho.json)<br/>[vn-progr/gpv-voe-vinnytsia](https://github.com/vn-progr/gpv-voe-vinnytsia/blob/main/data/Vinnytsiaoblenerho.json) |
 
-The sources on GitHub give no emergency state. On a day of emergency outages, their schedule can be not in force. The Electricity sensor of a Baskerville42 source has the attribute `attention` with the warning of the DTEK site. An empty attribute does not mean that no emergency outage happens. The Yasno API gives the emergency state for Kyiv and Dnipro.
+The sources on GitHub give no emergency state. During emergency outages, the power can go off outside their schedule. The Electricity sensor of a Baskerville42 source has the attribute `attention` with the warning of the DTEK site. An empty attribute does not mean that no emergency outage happens. The Yasno API gives the emergency state for Kyiv and Dnipro.
 
 ## Installation
 
