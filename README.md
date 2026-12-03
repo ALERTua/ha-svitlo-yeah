@@ -5,13 +5,14 @@
 
 [![GitHub Release][gh-release-image]][gh-release-url]
 [![hacs][hacs-image]][hacs-url]
+[![Home Assistant][ha-min-image]][home-assistant]
 
 ![logo](/icons/logo.png)
 
 # 💡 Svitlo Yeah | Світло Є
 
 A [Home Assistant][home-assistant] integration that tracks electricity outage schedules from Ukrainian energy providers,
-providing outage calendars, countdown timers, and status updates.
+providing outage calendars, countdown timers, and status updates. It needs Home Assistant 2026.11.0 or later.
 
 ###### [Цей документ українською](https://github-com.translate.goog/ALERTua/ha-svitlo-yeah/blob/main/README.md?_x_tr_sl=en&_x_tr_tl=uk&_x_tr_hl=en&_x_tr_pto=wapp)
 
@@ -462,6 +463,8 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for information about adding new regions 
 <!-- References -->
 
 [home-assistant]: https://www.home-assistant.io/
+
+[ha-min-image]: https://img.shields.io/badge/Home_Assistant-2026.11.0%2B-41BDF5.svg?style=flat-square&logo=homeassistant
 
 [hasc-install-url]: https://my.home-assistant.io/redirect/hacs_repository/?owner=ALERTua&repository=ha-svitlo-yeah&category=integration
 
