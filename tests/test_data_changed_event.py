@@ -25,9 +25,7 @@ from tests.helpers import (
     kyiv_midnight,
 )
 
-pytestmark = pytest.mark.usefixtures(
-    "enable_custom_integrations", "empty_yasno_region_cache"
-)
+pytestmark = pytest.mark.usefixtures("empty_yasno_region_cache")
 
 
 def _yasno_outage_today(start_minute: int, end_minute: int) -> dict:

@@ -12,9 +12,7 @@ from pytest_homeassistant.common import MockConfigEntry
 from custom_components.svitlo_yeah.const import CONF_PROVIDER, DOMAIN
 from tests.helpers import PROVIDERS
 
-pytestmark = pytest.mark.usefixtures(
-    "enable_custom_integrations", "empty_yasno_region_cache"
-)
+pytestmark = pytest.mark.usefixtures("empty_yasno_region_cache")
 
 INTEGRATION_LOGGER = "custom_components.svitlo_yeah"
 GONE = "does not answer"

@@ -21,9 +21,7 @@ from tests.helpers import (
     yasno_outage_all_day_today,
 )
 
-pytestmark = pytest.mark.usefixtures(
-    "enable_custom_integrations", "empty_yasno_region_cache"
-)
+pytestmark = pytest.mark.usefixtures("empty_yasno_region_cache")
 
 
 async def _set_up(hass, aioclient_mock, data: dict, answers) -> MockConfigEntry:

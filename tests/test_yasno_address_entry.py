@@ -20,9 +20,7 @@ from tests.helpers import (
     yasno_answers,
 )
 
-pytestmark = pytest.mark.usefixtures(
-    "enable_custom_integrations", "empty_yasno_region_cache"
-)
+pytestmark = pytest.mark.usefixtures("empty_yasno_region_cache")
 
 LOGGER_NAME = "custom_components.svitlo_yeah"
 # The street and the house 6 with its Cyrillic letter: the name of the device, and the

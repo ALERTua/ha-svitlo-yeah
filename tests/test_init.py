@@ -42,9 +42,7 @@ from tests.helpers import (
     yasno_outage_all_day_today,
 )
 
-pytestmark = pytest.mark.usefixtures(
-    "enable_custom_integrations", "empty_yasno_region_cache"
-)
+pytestmark = pytest.mark.usefixtures("empty_yasno_region_cache")
 
 KYIV_REGIONS = [{"id": 25, "value": "Київ", "dsos": [{"id": 902, "name": "ДТЕК"}]}]
 INTEGRATION_LOGGER = "custom_components.svitlo_yeah"

@@ -18,9 +18,7 @@ from custom_components.svitlo_yeah.const import (
 from custom_components.svitlo_yeah.models import ConnectivityState
 from tests.helpers import PROVIDERS, REMOVED_E_SVITLO_ENTRY
 
-pytestmark = pytest.mark.usefixtures(
-    "enable_custom_integrations", "empty_yasno_region_cache"
-)
+pytestmark = pytest.mark.usefixtures("empty_yasno_region_cache")
 
 
 # The login and the account of an entry of the removed E-Svitlo provider

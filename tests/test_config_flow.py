@@ -28,9 +28,7 @@ from tests.helpers import (
     YASNO_PLANNED_URL,
 )
 
-pytestmark = pytest.mark.usefixtures(
-    "enable_custom_integrations", "empty_yasno_region_cache"
-)
+pytestmark = pytest.mark.usefixtures("empty_yasno_region_cache")
 
 KYIV_REGION_URL = DTEK_PROVIDER_URLS["kyiv_region"][0]
 KYIV_REGION_KEY = "dtekjsonprovider_kyiv_region"

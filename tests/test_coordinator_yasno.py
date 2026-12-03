@@ -40,9 +40,6 @@ def _outage_all_day_today() -> dict:
     }
 
 
-pytestmark = pytest.mark.usefixtures("enable_custom_integrations")
-
-
 @pytest.fixture(name="coordinator")
 def _coordinator(hass, monkeypatch):
     """Build a Yasno coordinator for Kyiv, group 1.2, with the regions cached."""

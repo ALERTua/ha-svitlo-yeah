@@ -35,7 +35,7 @@ def _serve_yasno(aioclient_mock, slots: list) -> None:
     aioclient_mock.get(YASNO_PLANNED_URL, json=_yasno_today(slots))
 
 
-@pytest.mark.usefixtures("enable_custom_integrations", "empty_yasno_region_cache")
+@pytest.mark.usefixtures("empty_yasno_region_cache")
 async def test_outage_that_an_update_brings_ends_on_time(hass, aioclient_mock, freezer):
     """An outage that has begun when an update brings it ends at its end, not later."""
     freezer.move_to(kyiv_midnight() + timedelta(hours=9))

@@ -24,9 +24,7 @@ from tests.helpers import (
     YASNO_PLANNED_URL,
 )
 
-pytestmark = pytest.mark.usefixtures(
-    "enable_custom_integrations", "empty_yasno_region_cache"
-)
+pytestmark = pytest.mark.usefixtures("empty_yasno_region_cache")
 
 # New York is behind Kyiv, and Tokyo is ahead of it
 TIME_ZONES = ["Europe/Kyiv", "UTC", "Europe/Berlin", "America/New_York", "Asia/Tokyo"]
