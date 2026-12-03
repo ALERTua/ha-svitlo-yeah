@@ -170,6 +170,18 @@ def _ranges_to_events(
     return events
 
 
+def _group_order(group: str) -> tuple[int, tuple[int, ...], str]:
+    """
+    Return the key of a group for the natural order: 1.1, 2.1, 10.1.
+
+    A group of numbers sorts by its numbers. Another name goes last, by its text.
+    """
+    parts = group.split(".")
+    if all(part.isascii() and part.isdigit() for part in parts):
+        return 0, tuple(int(part) for part in parts), ""
+    return 1, (), group
+
+
 class DtekAPIBase:
     """Base class for DTEK API implementations."""
 
@@ -195,7 +207,7 @@ class DtekAPIBase:
 
     def get_dtek_region_groups(self) -> list[str]:
         """
-        Get the list of available groups (with GPV prefix stripped).
+        Get the groups (with GPV prefix stripped), in the natural order.
 
         The groups come from the first day of the fact schedule:
         {
@@ -211,12 +223,14 @@ class DtekAPIBase:
                 '1': {
         """
         fact_days = (self.data or {}).get("data")
+        keys = self._preset_section("data")
         if isinstance(fact_days, dict):
             first_timestamp = next(iter(fact_days.values()), {})
             if first_timestamp:
-                return [key.replace("GPV", "") for key in first_timestamp]
+                keys = first_timestamp
 
-        return [key.replace("GPV", "") for key in self._preset_section("data")]
+        # The Kyiv feed lists its 60 groups as 1.1, 10.1, 11.1, ..., 2.1
+        return sorted((key.replace("GPV", "") for key in keys), key=_group_order)
 
     def get_dtek_region_group_labels(self) -> dict[str, str]:
         """
