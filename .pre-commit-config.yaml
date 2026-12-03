@@ -17,22 +17,22 @@ repos:
     - id: trailing-whitespace
 
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.17.1
+    rev: v0.17.6
     hooks:
-      - id: ruff
+      - id: ruff-check
         args: [--fix]
       - id: ruff-format
 
   # Checks the files of [tool.ty.src] in pyproject.toml, not only the changed files
   - repo: https://github.com/astral-sh/ty-pre-commit
-    rev: v0.0.89
+    rev: v1.0.0
     hooks:
       - id: ty
         args: [--locked]
 
   # https://docs.astral.sh/uv/guides/integration/pre-commit/
   - repo: https://github.com/astral-sh/uv-pre-commit
-    rev: 0.13.1
+    rev: 0.13.12
     hooks:
       - id: uv-lock
 
@@ -45,13 +45,8 @@ repos:
         pass_filenames: false
         always_run: true
 
-  - repo: https://codeberg.org/lig/todo-md.git
-    rev: v2.0.3
-    hooks:
-      - id: todo-md
-
   - repo: https://github.com/abravalheri/validate-pyproject
-    rev: '0.26'
+    rev: 'v0.27'
     hooks:
       - id: validate-pyproject
         # Optional extra validations from SchemaStore:

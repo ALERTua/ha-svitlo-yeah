@@ -3,7 +3,8 @@ name = "ha-svitlo-yeah"
 version = "0.12.1"  # Remember to change this in the manifest.json
 description = "A Home Assistant integration that provides power outage schedules for Ukraine"
 readme = "README.md"
-requires-python = ">=3.14.2"  # Follows https://github.com/home-assistant/core/blob/dev/pyproject.toml
+# Follows https://github.com/home-assistant/core/blob/dev/pyproject.toml for the minimum HA version
+requires-python = ">=3.14.2"
 dependencies = [
     "aiohttp",
 ]
@@ -60,5 +61,5 @@ include = [
 ]
 
 [tool.ty.overrides.rules]
-invalid-mutable-override = "ignore"
-invalid-property-type-override = "ignore"
+incompatible-mutable-override = "ignore"
+incompatible-property-override = "ignore"
