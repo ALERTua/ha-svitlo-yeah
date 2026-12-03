@@ -43,6 +43,8 @@ providing outage calendars, countdown timers, and status updates. It needs Home 
 
 The sources on GitHub give no emergency state. During emergency outages, the power can go off outside their schedule. The Electricity sensor of a Baskerville42 source has the attribute `attention` with the warning of the DTEK site. An empty attribute does not mean that no emergency outage happens. The Yasno API gives the emergency state for Kyiv and Dnipro.
 
+**During emergency outages, the Yasno source shows no planned outages, and the DTEK sources show them (although they do not apply).**
+
 ## Installation
 
 The integration needs Home Assistant 2026.11.0 or later.
