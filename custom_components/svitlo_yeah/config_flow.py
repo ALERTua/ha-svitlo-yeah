@@ -49,6 +49,7 @@ from .const import (
     PROVIDER_TYPE_DTEK_JSON,
     PROVIDER_TYPE_YASNO,
     REMOVED_PROVIDERS,
+    TRANSLATION_KEY_DTEK_JSON_NO_EMERGENCY,
     TZ_UA,
     YASNO_STREET_QUERY_MIN,
     common_translation_key,
@@ -803,6 +804,14 @@ class IntegrationConfigFlow(ConfigFlow, domain=DOMAIN):
             },
         )
 
+        # A DTEK JSON source gives no emergency state, and the user picks it here
+        source_note = ""
+        if provider_type == PROVIDER_TYPE_DTEK_JSON:
+            texts = await async_get_translations(
+                self.hass, self.hass.config.language, "common", [DOMAIN]
+            )
+            source_note = texts.get(TRANSLATION_KEY_DTEK_JSON_NO_EMERGENCY, "")
+
         # noinspection PyTypeChecker
         return self.async_show_form(
             step_id="group",
@@ -811,7 +820,8 @@ class IntegrationConfigFlow(ConfigFlow, domain=DOMAIN):
                 # Each Yasno region has its own page
                 "url": self._yasno_page()
                 if provider_type == PROVIDER_TYPE_YASNO
-                else DTEK_GROUP_PAGE_URL
+                else DTEK_GROUP_PAGE_URL,
+                "source_note": source_note,
             },
         )
 

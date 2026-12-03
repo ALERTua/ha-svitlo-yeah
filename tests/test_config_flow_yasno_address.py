@@ -555,7 +555,7 @@ class TestRegionPage:
 
         assert result["type"] is FlowResultType.FORM
         assert result["step_id"] == "group"
-        assert result["description_placeholders"] == {"url": page}
+        assert result["description_placeholders"] == {"url": page, "source_note": ""}
 
     async def test_group_form_of_a_dtek_provider_names_the_page_of_dtek(
         self, hass, aioclient_mock
@@ -566,7 +566,7 @@ class TestRegionPage:
         result = await _open_menu(hass, aioclient_mock, "dtekjsonprovider_kyiv_region")
 
         assert result["step_id"] == "group"
-        assert result["description_placeholders"] == {"url": DTEK_PAGE_URL}
+        assert result["description_placeholders"]["url"] == DTEK_PAGE_URL
 
     async def test_address_form_after_an_error_names_the_page_of_its_region(
         self, hass, aioclient_mock

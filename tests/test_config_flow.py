@@ -168,9 +168,10 @@ class TestStaleConfirmRouting:
         assert result["step_id"] == "group"
         assert _select_options(result, CONF_GROUP) == ["1.1", "1.2"]
         # The text under the field links the page of this provider only
-        assert result["description_placeholders"] == {
-            "url": "https://www.dtek-krem.com.ua/ua/shutdowns"
-        }
+        assert (
+            result["description_placeholders"]["url"]
+            == "https://www.dtek-krem.com.ua/ua/shutdowns"
+        )
 
     async def test_unavailable_data_aborts(self, hass, aioclient_mock):
         """With no source that answered, the flow aborts as unavailable."""
@@ -319,7 +320,8 @@ class TestSetupWithRealProviderApis:
         assert result["step_id"] == "group"
         assert _select_options(result, CONF_GROUP) == ["1.1", "1.2"]
         assert result["description_placeholders"] == {
-            "url": "https://static.yasno.ua/kyiv/outages"
+            "url": "https://static.yasno.ua/kyiv/outages",
+            "source_note": "",
         }
 
         result = await _configure(hass, result, {CONF_GROUP: "1.1"})
@@ -389,6 +391,9 @@ class TestReconfigureGroup:
         assert result["step_id"] == "group"
         assert _select_options(result, CONF_GROUP) == KYIV_GROUPS
         assert _default(result, CONF_GROUP) == "1.1"
+        # A DTEK JSON source gives no emergency state, and the form says so
+        note = result["description_placeholders"]["source_note"]
+        assert note.startswith("This source gives no emergency state.")
 
         result = await _configure(hass, result, {CONF_GROUP: "2.2"})
 
@@ -408,6 +413,8 @@ class TestReconfigureGroup:
         assert result["step_id"] == "group"
         assert _select_options(result, CONF_GROUP) == ["1.1", "3.1"]
         assert _default(result, CONF_GROUP) is None
+        # Yasno gives the emergency state, so the form has no note
+        assert result["description_placeholders"]["source_note"] == ""
 
         result = await _configure(hass, result, {CONF_GROUP: "3.1"})
 

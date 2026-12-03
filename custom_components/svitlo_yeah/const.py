@@ -98,6 +98,10 @@ TRANSLATION_KEY_EVENT_SCHEDULED_OUTAGE: Final = common_translation_key(
 TRANSLATION_KEY_EVENT_EMERGENCY_OUTAGE: Final = common_translation_key(
     "event_name_emergency_outage"
 )
+# The note of the group step: a DTEK JSON source gives no emergency state
+TRANSLATION_KEY_DTEK_JSON_NO_EMERGENCY: Final = common_translation_key(
+    "dtek_json_no_emergency"
+)
 # Repair issues: the translation key, and the prefix of the issue id
 ISSUE_GROUP_NOT_LISTED: Final = "group_not_listed"
 ISSUE_ADDRESS_NOT_FOUND: Final = "address_not_found"
