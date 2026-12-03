@@ -117,7 +117,7 @@ async def test_dtek_preset_of_another_shape_is_no_preset(hass, aioclient_mock, c
     await _set_up(hass, entry)
 
     states = _states(hass, entry)
-    assert len(states) == 9
+    assert len(states) == 10
     assert [key for key, state in states.items() if state is None] == []
     assert entry.runtime_data.current_state == ConnectivityState.STATE_PLANNED_OUTAGE
     assert _errors(caplog) == []

@@ -75,6 +75,14 @@ SENSORS: tuple[IntegrationSensorDescription, ...] = (
         device_class=SensorDeviceClass.TIMESTAMP,
         val_func=lambda coordinator: coordinator.next_connectivity,
     ),
+    # The entities keep the old schedule while the source is silent, which this shows
+    IntegrationSensorDescription(
+        key="last_source_answer",
+        translation_key="last_source_answer",
+        device_class=SensorDeviceClass.TIMESTAMP,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        val_func=lambda coordinator: coordinator.last_source_answer,
+    ),
 )
 
 # Only a Yasno entry has it, because the check of an address can change the group. The

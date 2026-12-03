@@ -54,6 +54,7 @@ from custom_components.svitlo_yeah.const import (
     YASNO_REGIONS_ENDPOINT,
 )
 from custom_components.svitlo_yeah.coordinator.coordinator import (
+    LAST_SOURCE_ANSWER,
     STORE_VERSION,
     store_key,
 )
@@ -770,7 +771,10 @@ class TestRaceGuard:
         if action == "remove":
             assert store_key(entry.entry_id) not in hass_storage
         else:
-            assert hass_storage[store_key(entry.entry_id)]["data"] == kept
+            # The unload writes the waiting time of the last answer, and nothing else
+            stored = dict(hass_storage[store_key(entry.entry_id)]["data"])
+            stored.pop(LAST_SOURCE_ANSWER, None)
+            assert stored == kept
         assert [
             r.getMessage() for r in caplog.records if r.levelno >= logging.ERROR
         ] == []

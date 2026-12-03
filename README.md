@@ -213,7 +213,29 @@ The integration creates the following entities in Home Assistant:
 | [**Next Planned Outage**](/custom_components/svitlo_yeah/translations/uk.json)           | Timestamp Sensor | Shows the start time of the next planned outage                  | Displays the timestamp when the upcoming planned outage is planned to begin. Null when there are no planned outages.                                                                                                                                                                                                                                     |
 | [**Next Scheduled Outage**](/custom_components/svitlo_yeah/translations/uk.json)         | Timestamp Sensor | Shows the start time of the next scheduled outage                | Displays the timestamp of the upcoming scheduled outage event, comparing scheduled outages and planned outages to show whichever comes first. Null when no outages are scheduled or planned.                                                                                                                                                             |
 | [**Next Connectivity**](/custom_components/svitlo_yeah/translations/uk.json)             | Timestamp Sensor | Shows when power is expected to return                           | Displays the timestamp when power connectivity is expected to be restored after an outage. Null when no outages are active.                                                                                                                                                                                                                              |
+| **Last Answer of the Source** | Diagnostic Sensor | Shows when the source answered last | The entities keep the last schedule while the source does not answer, so this sensor shows how long the source is silent. A DTEK source that gives an old schedule also answers, so the age of the schedule itself is in **Schedule Updated On**. The time stays after a restart. An automation can warn when the source is silent for too long, as the example below the table shows. |
 | **Group** | Diagnostic Sensor | Shows the outage group of a Yasno entry | The group of the entry, for example `19.1`. An address entry can get a new group from the weekly check, so the sensor is enabled by default on an address entry. On a group entry it is disabled by default, because only an address can give the entry a new group. To use it there, enable it in the settings of the entity. Home Assistant reads the default only when it adds the sensor for the first time, so a sensor that already exists keeps its setting. A Reconfigure that gives a group entry an address enables the sensor, if the integration disabled it. Home Assistant then reloads the entry once more, 30 seconds later. A sensor that you disabled stays disabled, and so does the sensor when the system option **Enable newly added entities** of the entry is off. |
+
+<details>
+<summary>Example: a warning when the source does not answer for an hour</summary>
+
+Replace the entity id with the id of the sensor of your entry.
+
+```yaml
+automation:
+  - alias: "Outage source is silent"
+    triggers:
+      - trigger: template
+        value_template: >
+          {{ now() - (states('sensor.kyiv_oblast_1_1_last_answer_of_the_source')
+          | as_datetime(now())) > timedelta(hours=1) }}
+    actions:
+      - action: notify.notify
+        data:
+          message: "The outage source did not answer for an hour."
+```
+
+</details>
 
 **Scheduled vs Planned Outages:**
 - **Scheduled Outage**: Time windows when outages MAY happen (potential outage periods that are scheduled for your Outage Group)

@@ -34,6 +34,7 @@ ADDRESS_ENTITY_IDS = {
     "calendar.vul_sverstiuka_evgena_6a_scheduled_outages",
     "sensor.vul_sverstiuka_evgena_6a_electricity",
     "sensor.vul_sverstiuka_evgena_6a_group",
+    "sensor.vul_sverstiuka_evgena_6a_last_answer_of_the_source",
     "sensor.vul_sverstiuka_evgena_6a_next_connectivity",
     "sensor.vul_sverstiuka_evgena_6a_next_planned_outage",
     "sensor.vul_sverstiuka_evgena_6a_next_scheduled_outage",
@@ -53,8 +54,9 @@ GROUP_ENTITY_IDS = {
     "sensor.kiiv_dtek_1_1_schedule_data_changed_on",
     "sensor.kiiv_dtek_1_1_schedule_updated_on",
 }
-# The only new entity of a group entry: the group sensor
+# The new entities of a group entry: the group sensor and the time of the last answer
 GROUP_SENSOR_ID = "sensor.kiiv_dtek_1_1_group"
+SOURCE_ANSWER_ID = "sensor.kiiv_dtek_1_1_last_answer_of_the_source"
 
 
 async def _start(hass, data: dict, title: str = "Mock Title") -> MockConfigEntry:
@@ -133,7 +135,10 @@ async def test_group_entry_keeps_its_device_name_and_entity_ids(hass, aioclient_
     entry = await _start(hass, YASNO_KYIV_1_1, "Київ ДТЕК 1.1")
 
     assert _device(hass, entry).name == "Київ ДТЕК 1.1"
-    assert _entity_ids(hass, entry) == GROUP_ENTITY_IDS | {GROUP_SENSOR_ID}
+    assert _entity_ids(hass, entry) == GROUP_ENTITY_IDS | {
+        GROUP_SENSOR_ID,
+        SOURCE_ANSWER_ID,
+    }
     await _unload(hass, entry)
 
 

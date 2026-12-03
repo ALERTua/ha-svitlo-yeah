@@ -31,6 +31,9 @@
       "next_connectivity": {
         "default": "mdi:calendar-check"
       },
+      "last_source_answer": {
+        "default": "mdi:cloud-check-outline"
+      },
       "group": {
         "default": "mdi:format-list-numbered"
       }

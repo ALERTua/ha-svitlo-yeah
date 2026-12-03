@@ -200,6 +200,9 @@
       "next_connectivity": {
         "name": "Next Connectivity"
       },
+      "last_source_answer": {
+        "name": "Last Answer of the Source"
+      },
       "group": {
         "name": "Group"
       }

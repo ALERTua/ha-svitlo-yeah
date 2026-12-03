@@ -1,7 +1,10 @@
 """The diagnostics of an entry help a bug report (gold diagnostics)."""
 
+from datetime import timedelta
+
 import pytest
 from homeassistant.config_entries import ConfigEntryState
+from homeassistant.util import dt as dt_utils
 from pytest_homeassistant.common import MockConfigEntry
 from pytest_homeassistant.components.diagnostics import (
     get_diagnostics_for_config_entry,
@@ -53,6 +56,9 @@ async def test_diagnostics_show_what_the_coordinator_knows(
     assert coordinator["last_update_success"] is True
     assert coordinator["last_exception"] is None
     assert coordinator["last_fetch_failed"] is False
+    # The source answered at the setup, a moment ago
+    answered = dt_utils.parse_datetime(coordinator["last_source_answer"])
+    assert timedelta(0) <= dt_utils.utcnow() - answered < timedelta(minutes=1)
     assert coordinator["schedule_updated_on"] is not None
     assert len(result["events"]) == 1
     assert result["events"][0]["start"] is not None
