@@ -7,6 +7,10 @@ updates:
     directory: "/"
     schedule:
       interval: weekly
+    # A broken or hostile release gets 7 days to be withdrawn, as in Home Assistant core.
+    # The cooldown does not delay security updates.
+    cooldown:
+      default-days: 7
     groups:
       actions:
         patterns: ["*"]
@@ -16,6 +20,8 @@ updates:
     directory: "/"
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
     ignore:
       # The minimum Home Assistant must match the homeassistant key of hacs.json
       - dependency-name: homeassistant
@@ -27,6 +33,8 @@ updates:
     directory: "/"
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
     groups:
       pre-commit:
         patterns: ["*"]
