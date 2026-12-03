@@ -168,11 +168,15 @@ class TestDtekAPIBaseGroups:
         api.data = {"data": [], "update": "03.12.2026 11:05", "today": 1796248800}
         api.preset_data = {"data": {key: {} for key in sorted(keys)}}
 
-        groups = api.get_dtek_region_groups()
+        expected = [
+            f"{queue}.{part}"
+            for queue in range(1, 61)
+            for part in (1, 2)
+            if part == 1 or queue <= 6
+        ]
+        assert expected[:4] == ["1.1", "1.2", "2.1", "2.2"]
 
-        assert groups[:4] == ["1.1", "1.2", "2.1", "2.2"]
-        assert groups[11:14] == ["6.2", "7.1", "8.1"]
-        assert groups[-1] == "60.1"
+        assert api.get_dtek_region_groups() == expected
 
     def test_a_group_that_is_not_a_number_goes_last(self, api):
         """A group name with text sorts after the groups of numbers."""
