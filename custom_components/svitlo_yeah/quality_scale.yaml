@@ -51,7 +51,8 @@ rules:
     comment: |
       Not followed on purpose, for the reason of test-before-setup. One log
       line tells when a source stops answering, and the refresh button
-      reports it.
+      reports it. The diagnostic sensor last_source_answer shows how old the
+      kept data is.
   integration-owner: done
   log-when-unavailable: done
   parallel-updates: done
