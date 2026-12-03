@@ -122,6 +122,9 @@ DTEK_PROVIDER_URLS: dict[str, list[str]] = {
     "kyiv_region": [
         "https://raw.githubusercontent.com/Baskerville42/outage-data-ua/main/data/kyiv-region.json",
     ],
+    "kyiv": [
+        "https://raw.githubusercontent.com/Baskerville42/outage-data-ua/main/data/kyiv.json",
+    ],
     "dnipro": [
         "https://raw.githubusercontent.com/Baskerville42/outage-data-ua/main/data/dnipro.json",
     ],
