@@ -11,7 +11,7 @@ dependencies = [
 
 [dependency-groups]
 dev = [
-    "homeassistant>=2026.9.0",  # The minimum of hacs.json: probatio replaced voluptuous
+    "homeassistant>=2026.11.0",  # The minimum of hacs.json: the first pytest-homeassistant
     "pre-commit-uv",
     "pytest",
     "freezegun",

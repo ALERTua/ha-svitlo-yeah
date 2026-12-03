@@ -1125,7 +1125,7 @@ requires-dist = [{ name = "aiohttp" }]
 [package.metadata.requires-dev]
 dev = [
     { name = "freezegun" },
-    { name = "homeassistant", specifier = ">=2026.9.0" },
+    { name = "homeassistant", specifier = ">=2026.11.0" },
     { name = "pre-commit-uv" },
     { name = "pytest" },
     { name = "pytest-asyncio" },
