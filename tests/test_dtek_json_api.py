@@ -13,7 +13,7 @@ from custom_components.svitlo_yeah.api.dtek.json import (
     _is_data_sufficiently_fresh,
     _parse_update_dt,
 )
-from tests.helpers import make_response, set_session_responses
+from tests.helpers import DTEK_ATTENTION_TEXT, make_response, set_session_responses
 
 TEST_GROUP = "1.1"
 TEST_URLS = ["https://example.com/data1.json", "https://example.com/data2.json"]
@@ -192,6 +192,73 @@ class TestJsonDtekAPIStaleData:
             result = await api.fetch_data(allow_stale_data=allow)
             assert result is FetchResult.UNAVAILABLE
             assert api.data is None
+
+
+class TestJsonDtekAPIAttention:
+    """Test the warning of the DTEK site that some feeds give as `attention`."""
+
+    TEXT = DTEK_ATTENTION_TEXT
+
+    async def _fetch(self, api, payload: dict, **kwargs: bool) -> FetchResult:
+        set_session_responses(api, [make_response(payload)])
+        return await api.fetch_data(**kwargs)
+
+    @pytest.mark.parametrize(
+        ("attention", "text"),
+        [
+            ({"text": TEXT}, TEXT),
+            ({"text": f"  {TEXT}\n"}, TEXT),
+            (None, None),
+            ({"text": "  "}, None),
+            ({"text": 5}, None),
+            ("not a dict", None),
+        ],
+        ids=["text", "padded", "null", "blank", "not-text", "not-a-dict"],
+    )
+    async def test_a_feed_with_the_key(self, api, attention, text):
+        """A feed with the key gives the text, or None while DTEK shows no warning."""
+        payload = _payload(datetime.now(UTC)) | {"attention": attention}
+        await self._fetch(api, payload)
+        assert api.has_attention is True
+        assert api.attention == text
+
+    async def test_a_feed_without_the_key(self, api):
+        """A feed without the key gives no warning at all."""
+        await self._fetch(api, _payload(datetime.now(UTC)))
+        assert api.has_attention is False
+        assert api.attention is None
+
+    async def test_the_next_answer_replaces_the_warning(self, api):
+        """A new answer without the key removes the warning of the last answer."""
+        payload = _payload(datetime.now(UTC))
+        await self._fetch(api, payload | {"attention": {"text": self.TEXT}})
+        await self._fetch(api, payload)
+        assert api.has_attention is False
+        assert api.attention is None
+
+    async def test_a_stale_answer_at_runtime_gives_its_warning(self, api):
+        """A stale answer keeps the last fresh schedule, but its warning is new."""
+        fresh = _payload(datetime.now(UTC))
+        stale = _payload(datetime.now(UTC) - timedelta(days=1000)) | {
+            "attention": {"text": self.TEXT}
+        }
+        await self._fetch(api, fresh)
+        set_session_responses(api, [make_response(stale), make_response(stale)])
+
+        assert await api.fetch_data() is FetchResult.STALE
+
+        assert api.data == fresh["fact"]
+        assert api.has_attention is True
+        assert api.attention == self.TEXT
+
+    async def test_a_stale_answer_with_consent_gives_its_warning(self, api):
+        """The stale answer that the user accepts gives its own warning."""
+        stale = _payload(datetime.now(UTC) - timedelta(days=1000))
+        result = await self._fetch(
+            api, stale | {"attention": {"text": self.TEXT}}, allow_stale_data=True
+        )
+        assert result is FetchResult.STALE
+        assert api.attention == self.TEXT
 
 
 class TestJsonDtekAPIFreshness:

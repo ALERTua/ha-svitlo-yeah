@@ -182,4 +182,5 @@ class IntegrationSensor(IntegrationEntity, SensorEntity):
             "event_end": current_event.end if current_event else None,
             "supported_states": self.options,
             "current_state": self.state,
+            **self.coordinator.electricity_attributes,
         }

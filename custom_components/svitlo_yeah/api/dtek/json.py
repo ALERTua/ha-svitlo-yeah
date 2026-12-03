@@ -17,6 +17,9 @@ from .base import DtekAPIBase, FetchResult, fact_day_start
 
 LOGGER = logging.getLogger(__name__)
 
+# The key of the warning of the DTEK site in the answer of a feed
+ATTENTION_KEY = "attention"
+
 
 _UPDATE_DATE_FORMATS = (
     "%d.%m.%Y %H:%M",  # DD.MM.YYYY HH:MM
@@ -72,6 +75,17 @@ def usable_preset(preset: object) -> dict:
     return preset
 
 
+def attention_text(value: object) -> str | None:
+    """
+    Return the text of the «Шановні клієнти!» window of the DTEK site, or None.
+
+    The feed gives it as {"text": "..."}, or null while the site shows no window.
+    """
+    if isinstance(value, dict) and isinstance(text := value.get("text"), str):
+        return text.strip() or None
+    return None
+
+
 def _is_data_sufficiently_fresh(json_data: dict) -> bool:
     """Check if update_dt is within DTEK_FRESH_DATA_DAYS days."""
     parsed_dt = _parse_update_dt(json_data.get("update"))
@@ -93,6 +107,20 @@ class DtekAPIJson(DtekAPIBase):
         self.session: aiohttp.ClientSession = async_get_clientsession(hass)
         self.urls = urls
         self.preset_data = None
+        # Only some feeds have the key, and a feed without it never shows the warning
+        self.has_attention = False
+        self.attention: str | None = None
+
+    def _adopt(self, json_data: dict) -> None:
+        """Take the schedule and the DTEK warning of one answer."""
+        self.data = json_data["fact"]
+        self.preset_data = usable_preset(json_data.get("preset"))
+        self._take_attention(json_data)
+
+    def _take_attention(self, json_data: dict) -> None:
+        """Take the DTEK warning of one answer."""
+        self.has_attention = ATTENTION_KEY in json_data
+        self.attention = attention_text(json_data.get(ATTENTION_KEY))
 
     async def fetch_data(self, *, allow_stale_data: bool = False) -> FetchResult:
         """
@@ -101,8 +129,7 @@ class DtekAPIJson(DtekAPIBase):
         Fresh data goes into self.data. The freshest stale data goes there only with
         allow_stale_data, else self.data keeps the last fresh copy of this run.
         """
-        stale_fact: dict | None = None
-        stale_preset: dict | None = None
+        stale_answer: dict | None = None
         stale_update_dt: datetime | None = None
 
         for url in self.urls:
@@ -119,10 +146,8 @@ class DtekAPIJson(DtekAPIBase):
                     # A schedule of another shape is no answer of this source
                     LOGGER.debug("Data from %s has another shape", url)
                     continue
-                preset = usable_preset(json_data.get("preset"))
                 if _is_data_sufficiently_fresh(fact):
-                    self.data = fact
-                    self.preset_data = preset
+                    self._adopt(json_data)
                     LOGGER.debug("Successfully fetched fresh data from %s", url)
                     return FetchResult.FRESH
 
@@ -130,8 +155,7 @@ class DtekAPIJson(DtekAPIBase):
                 if candidate_dt is not None and (
                     stale_update_dt is None or candidate_dt > stale_update_dt
                 ):
-                    stale_fact = fact
-                    stale_preset = preset
+                    stale_answer = json_data
                     stale_update_dt = candidate_dt
                 LOGGER.debug(
                     "Data from %s is stale (>%d days), trying next source",
@@ -143,17 +167,18 @@ class DtekAPIJson(DtekAPIBase):
                 LOGGER.debug("Failed to fetch from %s: %s", url, e)
                 continue
 
-        if stale_fact is None:
+        if stale_answer is None:
             LOGGER.debug("All JSON sources failed or were unreachable")
             return FetchResult.UNAVAILABLE
 
         if allow_stale_data:
-            self.data = stale_fact
-            self.preset_data = stale_preset
+            self._adopt(stale_answer)
             LOGGER.debug(
                 "Adopted stale data (updated %s) under explicit consent",
                 stale_update_dt,
             )
         else:
+            # The feed reads the warning at each run, also while the schedule is old
+            self._take_attention(stale_answer)
             LOGGER.debug("All JSON sources returned stale data; not adopting")
         return FetchResult.STALE

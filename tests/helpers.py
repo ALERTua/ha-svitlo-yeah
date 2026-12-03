@@ -30,6 +30,12 @@ if TYPE_CHECKING:
 # aioclient_mock serves them in the tests that set up a real entry.
 
 KYIV_REGION_URLS = DTEK_PROVIDER_URLS["kyiv_region"]
+# The warning of the DTEK site in the Kyiv Oblast feed on 2026-12-02
+DTEK_ATTENTION_TEXT = (
+    "За розпорядженням НЕК Укренерго в Бучанському та Вишгородському районах "  # noqa: RUF001  # Ukrainian text
+    "застосовуються екстрені відключення.\n"
+    "В інших районах діють графіки стабілізаційних відключень."  # noqa: RUF001  # Ukrainian text
+)
 DTEK_KYIV_REGION_1_1 = {
     CONF_PROVIDER_TYPE: PROVIDER_TYPE_DTEK_JSON,
     CONF_PROVIDER: "kyiv_region",
