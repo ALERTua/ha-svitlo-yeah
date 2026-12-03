@@ -18,14 +18,17 @@ dev = [
     "pytest-asyncio",
     "ruff",
     "rust-just",
-    "pytest-homeassistant-custom-component",
+    # PyPI also has the unrelated releases 0.1.x from 2020. Without the bound, uv takes
+    # one of them when no current release pins the locked homeassistant.
+    "pytest-homeassistant>=2026.11.0",
     "pytest-cov",
 ]
 
 [tool.pytest.ini_options]
 minversion = "8.3.5"
 # The root conftest.py loads the Home Assistant test plugin, see its docstring.
-addopts = "-ra -q -m 'not e2e' -p no:homeassistant"
+# Home Assistant installs its httpx alias before respx loads, so the respx plugin stays off.
+addopts = "-ra -q -m 'not e2e' -p no:pytest_homeassistant -p no:respx"
 asyncio_mode = "auto"
 # The plugin configures the event loop of each test, and a loop takes this configuration only once.
 asyncio_default_fixture_loop_scope = "function"

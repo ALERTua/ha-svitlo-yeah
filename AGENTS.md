@@ -30,7 +30,7 @@ require a running Home Assistant instance (`hass`).
   - `quality_scale.yaml` — the status of each rule of the [integration quality scale](https://developers.home-assistant.io/docs/core/integration-quality-scale/), in the format of Home Assistant core. hassfest skips this file for a custom integration, so no tool checks it. When a change makes a rule done, or breaks a done rule, change its status in the same commit.
   - `brand/` — the icon and the logo that Home Assistant and HACS show. They are copies of `icons/*.png`, which the README uses. If you change an image, change both copies: `tests/test_icons.py` makes sure that they are equal.
 - `blueprints/automation/svitlo_yeah/yasno_group_changed.yaml`: the blueprint that pushes the `svitlo_yeah_group_changed` event to a phone. The README has its import button, and `tests/test_blueprint.py` checks it.
-- `tests/` — pytest suite (`pytest-asyncio`, `freezegun`, `pytest-homeassistant-custom-component`).
+- `tests/` — pytest suite (`pytest-asyncio`, `freezegun`, `pytest-homeassistant`).
   - `tests/e2e/` — e2e tests with real network access (see "Testing").
 - `conftest.py` — loads the Home Assistant test plugin, also on Windows (see "Testing").
 - `script/update_version.py` — bumps the version (see gotcha below).
@@ -111,10 +111,10 @@ Keep `--headless` for the checks. A browser with a window draws no frames while 
 
 - A test with the `e2e` marker runs only with `just test_e2e`, not with `just test`.
 - Put each test that needs real network access into `tests/e2e/`. `tests/e2e/conftest.py` adds the `e2e` marker to each test in that folder, so a test there needs no marker of its own.
-- The tests run with [pytest-homeassistant-custom-component](https://github.com/MatthewFlamm/pytest-homeassistant-custom-component). It gives the fixtures of the Home Assistant core tests, for example `hass` and `aioclient_mock`. For a test that runs the config flow or sets up the integration, use the `hass` fixture.
+- The tests run with [pytest-homeassistant](https://github.com/home-assistant/core/tree/dev/packages/pytest-homeassistant), the test package of Home Assistant core. It gives the fixtures of the Home Assistant core tests, for example `hass` and `aioclient_mock`. Each release of the package pins one `homeassistant` release, so the two packages move together. For a test that runs the config flow or sets up the integration, use the `hass` fixture.
 - Put the shared entry data and the fake answers of the sources into `tests/helpers.py`, and the shared fixtures into `tests/conftest.py`. A test module never imports another test module. A module that sets up an entry or runs the config flow declares `pytestmark = pytest.mark.usefixtures("enable_custom_integrations", "empty_yasno_region_cache")`. These fixtures are not autouse in `tests/conftest.py`, because `enable_custom_integrations` needs the `hass` fixture, and each test would then start a Home Assistant.
 - The plugin blocks sockets and DNS in each test. `tests/e2e/conftest.py` gives the tests in that folder the real network back.
-- Home Assistant does not run on Windows, and the plugin does not load there on its own. The root `conftest.py` makes it load. Its docstring tells why `addopts` in `pyproject.toml` has `-p no:homeassistant`, and a comment in `pyproject.toml` tells why each test gets a new event loop. Read both before you change these settings.
+- Home Assistant does not run on Windows, and the plugin does not load there on its own. The root `conftest.py` makes it load. Its docstring tells why `addopts` in `pyproject.toml` has `-p no:pytest_homeassistant`, and a comment in `pyproject.toml` tells why each test gets a new event loop. Read both before you change these settings.
 - **Tests work around the code, not the reverse.** Do **not** compromise or add
   logic to production code merely to satisfy tests. When the test/non-production
   environment differs, absorb that difference inside the test code.

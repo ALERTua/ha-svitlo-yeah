@@ -7,7 +7,7 @@ This is the silver rule log-when-unavailable.
 import logging
 
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.svitlo_yeah.const import CONF_PROVIDER, DOMAIN
 from tests.helpers import PROVIDERS

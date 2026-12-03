@@ -7,7 +7,7 @@ import pytest
 from homeassistant.config_entries import SOURCE_USER, ConfigEntryState
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import entity_registry as er
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.svitlo_yeah.const import DOMAIN, YASNO_REGIONS_ENDPOINT
 from custom_components.svitlo_yeah.coordinator.coordinator import store_key

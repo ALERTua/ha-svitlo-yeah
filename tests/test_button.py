@@ -8,7 +8,7 @@ from aiohttp import ClientError
 from homeassistant.const import STATE_UNAVAILABLE
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.svitlo_yeah.const import DOMAIN, YASNO_REGIONS_ENDPOINT
 from custom_components.svitlo_yeah.models import ConnectivityState

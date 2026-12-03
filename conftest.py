@@ -3,7 +3,7 @@ Load the Home Assistant test plugin, also on Windows.
 
 The plugin imports ``homeassistant.runner``, which imports the POSIX-only
 modules ``fcntl`` and ``resource``. On Windows this file puts stubs of these
-modules in place first, and then loads the plugin. The ``-p no:homeassistant``
+modules in place first, and then loads the plugin. The ``-p no:pytest_homeassistant``
 option in ``pyproject.toml`` stops the entry point of the plugin, because the
 entry point imports the plugin before any conftest runs. pytest reads
 ``pytest_plugins`` only in the conftest of the root folder.
@@ -48,4 +48,4 @@ if sys.platform == "win32":
 
     socket.socketpair = _socketpair
 
-pytest_plugins = "pytest_homeassistant_custom_component.plugins"
+pytest_plugins = "pytest_homeassistant.plugins"
