@@ -50,6 +50,7 @@ Use the `just` recipes. The `justfile` shows what each recipe runs.
 - `just lint`: after each code change.
 - `just test`: after each change.
 - `just test_e2e`: after a change of the code that reads a real source, and before a release. It needs network access.
+- `just test_min_ha`: before a release, and after a change of the minimum in `hacs.json`. It runs the tests against that minimum Home Assistant release in `.cache/min-ha/`, and it takes a few minutes, so pre-commit does not run it. It uses the `pytest-homeassistant` release of the minimum, so the minimum cannot be older than 2026.11.0, the first release of that package.
 - `just cov`: when you add or change tests, to see the lines of each module that no test runs. Keep each module above 95% (Silver rule `test-coverage`). The recipe fails when the total is below 95%, but it does not check each module, so read the table. `[tool.coverage.report]` in `pyproject.toml` excludes the same lines as Home Assistant core, for example `raise NotImplementedError`.
 - `just pre`: before you finish a change.
 - `just pre-update`: when you update the versions of the pre-commit hooks.

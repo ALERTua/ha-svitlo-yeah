@@ -30,6 +30,10 @@ test:
 test_e2e:
     uv run pytest -m e2e
 
+# Run the tests against the minimum Home Assistant of hacs.json, before a release
+test_min_ha *args:
+    uv run python script/test_min_ha.py {{args}}
+
 uv-outdated *args:
     uv tree -d 1 --universal --outdated {{args}}
 
