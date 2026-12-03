@@ -21,6 +21,9 @@ if TYPE_CHECKING:
 
 LOGGER = logging.getLogger(__name__)
 
+# The attribute name that automations read, apart from the key of the feed
+ATTR_ATTENTION = "attention"
+
 
 class DtekCoordinatorJson(DtekCoordinatorBase[DtekAPIJson]):
     """Class to manage fetching DTEK outage data."""
@@ -64,4 +67,4 @@ class DtekCoordinatorJson(DtekCoordinatorBase[DtekAPIJson]):
         """Give the warning of the DTEK site, when the feed has the key for it."""
         if not self.api.has_attention:
             return {}
-        return {ATTENTION_KEY: self.api.attention}
+        return {ATTR_ATTENTION: self.api.attention}
