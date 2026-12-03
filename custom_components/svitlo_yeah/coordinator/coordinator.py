@@ -133,7 +133,7 @@ class IntegrationCoordinator[ApiT: OutageApi, ProviderIdT: str | int](
         self.group_listed: bool | None = None
         # Whether the last fetch got no answer, for the refresh button and the log
         self.last_fetch_failed = False
-        # When the source answered last, so that a user sees how old the data is
+        # When the source answered last, so that a user sees a silent source
         self.last_source_answer: dt.datetime | None = None
         self._store: Store[dict] | None = None
         self._stored: dict | None = None
@@ -271,9 +271,7 @@ class IntegrationCoordinator[ApiT: OutageApi, ProviderIdT: str | int](
         if data is None or data == self._stored:
             return
         if _without_answer_time(data) == _without_answer_time(self._stored):
-            # A save at each answer would write the file at each poll. A new call of
-            # async_delay_save moves the waiting save later, so only the first call
-            # starts it, and the save writes the newest data when its time comes.
+            # Each call of async_delay_save moves the save later, so only one call waits
             self._waiting = data
             self._stored = data
             if not self._save_waits:
@@ -292,12 +290,7 @@ class IntegrationCoordinator[ApiT: OutageApi, ProviderIdT: str | int](
 
     @override
     async def async_shutdown(self) -> None:
-        """
-        Write a waiting save at once, when the entry unloads.
-
-        Else the waiting save of this coordinator can come after the save of the
-        reloaded entry, or after the removal of the store with the entry.
-        """
+        """Write a waiting save at unload, before a reload or a removal of the store."""
         await super().async_shutdown()
         if self._store is not None and self._save_waits and self._stored is not None:
             await self._store.async_save(self._stored)

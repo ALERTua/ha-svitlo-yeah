@@ -75,8 +75,7 @@ SENSORS: tuple[IntegrationSensorDescription, ...] = (
         device_class=SensorDeviceClass.TIMESTAMP,
         val_func=lambda coordinator: coordinator.next_connectivity,
     ),
-    # The entities keep the old schedule while the source does not answer, so this
-    # sensor shows how old the data is
+    # The entities keep the old schedule while the source is silent, which this shows
     IntegrationSensorDescription(
         key="last_source_answer",
         translation_key="last_source_answer",

@@ -2,7 +2,7 @@
 The time of the last answer of the source, and its diagnostic sensor.
 
 The entities keep the old schedule while the source does not answer, as AGENTS.md
-tells in «Old states until new data». This time shows how old that schedule is.
+tells in «Old states until new data». This time shows how long the source is silent.
 """
 
 import asyncio
