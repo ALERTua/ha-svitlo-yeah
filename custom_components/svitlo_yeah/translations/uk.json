@@ -122,6 +122,7 @@
     "provider": {
       "options": {
         "dtekjsonprovider_kyiv_region": "ДТЕК — Київська Область",
+        "dtekjsonprovider_kyiv": "ДТЕК — Київ",
         "dtekjsonprovider_dnipro": "ДТЕК — Дніпро та Область",
         "dtekjsonprovider_odesa": "ДТЕК — Одеса та Область",
         "dtekjsonprovider_khmelnytskyi": "ДТЕК — Хмельницький та Область — ХОЕ",
@@ -257,6 +258,7 @@
     "group_changed_title": "Нова група Yasno",
     "group_changed_message": "Група Yasno для «{entry}» змінилася з {old_group} на {new_group}. Запис тепер показує графік нової групи.",
     "kyiv_region": "Київська Область",
+    "kyiv": "Київ",
     "dnipro": "Дніпро",
     "odesa": "Одеса",
     "khmelnytskyi": "Хмельницький",
