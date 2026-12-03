@@ -30,6 +30,9 @@ test:
 test_e2e:
     uv run pytest -m e2e
 
+uv-outdated *args:
+    uv tree -d 1 --universal --outdated {{args}}
+
 cov:
     uv run pytest --cov=custom_components/svitlo_yeah --cov-report=term-missing --cov-fail-under=95
 
