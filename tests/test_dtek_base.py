@@ -153,6 +153,34 @@ class TestDtekAPIBaseGroups:
         api.preset_data = {"data": []}
         assert api.get_dtek_region_groups() == []
 
+    def test_kyiv_groups_come_in_the_natural_order(self, api):
+        """The Kyiv feed lists its 60 groups as text: 1.1, 10.1, 11.1, ..., 2.1."""
+        feed_order = sorted(f"GPV{queue}.1" for queue in range(1, 61))
+        assert feed_order[:3] == ["GPV1.1", "GPV10.1", "GPV11.1"]
+        api.data = {"data": {TEST_TIMESTAMP: {key: {} for key in feed_order}}}
+
+        assert api.get_dtek_region_groups() == [f"{queue}.1" for queue in range(1, 61)]
+
+    def test_preset_groups_come_in_the_natural_order(self, api):
+        """The Kyiv preset has 60 groups x.1 and also 1.2 to 6.2."""
+        keys = [f"GPV{queue}.1" for queue in range(1, 61)]
+        keys += [f"GPV{queue}.2" for queue in range(1, 7)]
+        api.data = {"data": [], "update": "03.12.2026 11:05", "today": 1796248800}
+        api.preset_data = {"data": {key: {} for key in sorted(keys)}}
+
+        groups = api.get_dtek_region_groups()
+
+        assert groups[:4] == ["1.1", "1.2", "2.1", "2.2"]
+        assert groups[11:14] == ["6.2", "7.1", "8.1"]
+        assert groups[-1] == "60.1"
+
+    def test_a_group_that_is_not_a_number_goes_last(self, api):
+        """A group name with text sorts after the groups of numbers."""
+        api.data = {
+            "data": {TEST_TIMESTAMP: {key: {} for key in ["GPV2.1", "GPVx", "GPV1.1"]}}
+        }
+        assert api.get_dtek_region_groups() == ["1.1", "2.1", "x"]
+
 
 class TestDtekAPIBaseGroupLabels:
     """Test get_dtek_region_group_labels method."""
