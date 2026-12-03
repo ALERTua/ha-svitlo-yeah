@@ -236,13 +236,19 @@ class TestJsonDtekAPIAttention:
         assert api.has_attention is False
         assert api.attention is None
 
-    async def test_a_stale_answer_at_runtime_keeps_the_last_warning(self, api):
-        """A stale answer keeps the warning of the last fresh answer, as the data."""
-        fresh = _payload(datetime.now(UTC)) | {"attention": {"text": self.TEXT}}
-        stale = _payload(datetime.now(UTC) - timedelta(days=1000)) | {"attention": None}
+    async def test_a_stale_answer_at_runtime_gives_its_warning(self, api):
+        """A stale answer keeps the last fresh schedule, but its warning is new."""
+        fresh = _payload(datetime.now(UTC))
+        stale = _payload(datetime.now(UTC) - timedelta(days=1000)) | {
+            "attention": {"text": self.TEXT}
+        }
         await self._fetch(api, fresh)
         set_session_responses(api, [make_response(stale), make_response(stale)])
+
         assert await api.fetch_data() is FetchResult.STALE
+
+        assert api.data == fresh["fact"]
+        assert api.has_attention is True
         assert api.attention == self.TEXT
 
     async def test_a_stale_answer_with_consent_gives_its_warning(self, api):

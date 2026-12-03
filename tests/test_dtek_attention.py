@@ -121,3 +121,33 @@ async def test_restart_without_an_answer_shows_the_kept_warning(
 
     assert attributes.get("attention", "missing") == expected
     await _unload(hass, entry)
+
+
+async def test_a_stale_answer_gives_a_new_warning(hass, aioclient_mock, hass_storage):
+    """The kept schedule stays, but the warning of the stale answer shows."""
+    kept_fact = fact_with_an_outage_today(datetime.now(UTC) - timedelta(hours=2))
+    stale_fact = fact_with_an_outage_today(datetime.now(UTC) - timedelta(days=30))
+    for url in KYIV_REGION_URLS:
+        aioclient_mock.get(
+            url, json={"fact": stale_fact, "preset": {}, "attention": {"text": TEXT}}
+        )
+    entry = _entry(hass)
+    hass_storage[store_key(entry.entry_id)] = {
+        "version": STORE_VERSION,
+        "minor_version": 1,
+        "key": store_key(entry.entry_id),
+        "data": {
+            "source": {"fact": kept_fact, "preset": {}},
+            "group": "1.1",
+            "group_listed": True,
+            "outage_data_last_changed": None,
+        },
+    }
+
+    attributes = await _set_up(hass, entry)
+
+    assert attributes["attention"] == TEXT
+    source = hass_storage[store_key(entry.entry_id)]["data"]["source"]
+    assert source["fact"] == kept_fact
+    assert source["attention"] == TEXT
+    await _unload(hass, entry)

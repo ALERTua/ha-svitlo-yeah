@@ -115,6 +115,10 @@ class DtekAPIJson(DtekAPIBase):
         """Take the schedule and the DTEK warning of one answer."""
         self.data = json_data["fact"]
         self.preset_data = usable_preset(json_data.get("preset"))
+        self._take_attention(json_data)
+
+    def _take_attention(self, json_data: dict) -> None:
+        """Take the DTEK warning of one answer."""
         self.has_attention = ATTENTION_KEY in json_data
         self.attention = attention_text(json_data.get(ATTENTION_KEY))
 
@@ -174,5 +178,7 @@ class DtekAPIJson(DtekAPIBase):
                 stale_update_dt,
             )
         else:
+            # The feed reads the warning at each run, also while the schedule is old
+            self._take_attention(stale_answer)
             LOGGER.debug("All JSON sources returned stale data; not adopting")
         return FetchResult.STALE
