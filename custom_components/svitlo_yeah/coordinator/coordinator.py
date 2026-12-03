@@ -47,9 +47,8 @@ CHANGE_CHECK_WINDOW = dt.timedelta(days=7)
 
 # The version of the store that keeps the last data of an entry across a restart
 STORE_VERSION = 1
-# A save that changes only the time of the last answer waits this long, in seconds.
-# Home Assistant writes the waiting save at a normal stop. After a crash the kept
-# time is at most this much too old, so the data looks older than it is.
+# A save of only a new answer time waits this long, in seconds. A normal stop writes
+# it, and after a crash the kept time is about this much older than the real one.
 ANSWER_TIME_SAVE_DELAY = 3600
 LAST_SOURCE_ANSWER = "last_source_answer"
 
@@ -140,6 +139,8 @@ class IntegrationCoordinator[ApiT: OutageApi, ProviderIdT: str | int](
         self._stored: dict | None = None
         # Whether a save that changes only the time of the last answer waits
         self._save_waits = False
+        # The newest data for the waiting save, which takes it when it writes
+        self._waiting: dict = {}
 
     def _required_setting(self, key: str, *, translation_key: str) -> Any:
         """
@@ -270,14 +271,22 @@ class IntegrationCoordinator[ApiT: OutageApi, ProviderIdT: str | int](
         if data is None or data == self._stored:
             return
         if _without_answer_time(data) == _without_answer_time(self._stored):
-            # Each answer moves the time, so a save at each poll would write the
-            # file every few minutes
-            self._store.async_delay_save(lambda: data, ANSWER_TIME_SAVE_DELAY)
-            self._save_waits = True
+            # A save at each answer would write the file at each poll. A new call of
+            # async_delay_save moves the waiting save later, so only the first call
+            # starts it, and the save writes the newest data when its time comes.
+            self._waiting = data
+            if not self._save_waits:
+                self._save_waits = True
+                self._store.async_delay_save(self._take_waiting, ANSWER_TIME_SAVE_DELAY)
         else:
             await self._store.async_save(data)
             self._save_waits = False
         self._stored = data
+
+    def _take_waiting(self) -> dict:
+        """Give the waiting save its data, at the moment when it writes."""
+        self._save_waits = False
+        return self._waiting
 
     @override
     async def async_shutdown(self) -> None:

@@ -165,6 +165,27 @@ async def test_a_new_time_alone_waits_and_the_unload_writes_it(
     assert hass_storage[key]["data"][LAST_SOURCE_ANSWER] == later.isoformat()
 
 
+async def test_answers_every_poll_still_write_the_time_after_the_delay(
+    hass, aioclient_mock, hass_storage, freezer
+):
+    """Answers that keep coming do not move the waiting save later and later."""
+    start = datetime(2026, 12, 3, 9, 0, tzinfo=UTC)
+    freezer.move_to(start)
+    dtek_answers(aioclient_mock, fact_with_an_outage_today(start))
+    entry = _entry(hass)
+    coordinator = await _set_up(hass, entry)
+    key = store_key(entry.entry_id)
+
+    for poll in range(1, 9):
+        freezer.move_to(start + timedelta(minutes=15 * poll))
+        await coordinator.async_refresh()
+        await hass.async_block_till_done()
+
+    kept = dt_utils.parse_datetime(hass_storage[key]["data"][LAST_SOURCE_ANSWER])
+    assert kept >= start + timedelta(hours=1)
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
 async def test_a_waiting_time_does_not_bring_back_a_removed_store(
     hass, aioclient_mock, hass_storage, freezer
 ):
