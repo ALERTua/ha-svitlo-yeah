@@ -431,6 +431,11 @@ class IntegrationCoordinator[ApiT: OutageApi, ProviderIdT: str | int](
         return self._event_to_state(event)
 
     @property
+    def electricity_attributes(self) -> dict[str, str | None]:
+        """Return the attributes of the electricity sensor that some sources give."""
+        return {}
+
+    @property
     def schedule_updated_on(self) -> dt.datetime | None:
         """Get the schedule last updated timestamp."""
         return self.api.get_updated_on()

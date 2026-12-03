@@ -1,11 +1,12 @@
 """Base class for DTEK JSON oordinator implementations."""
 
 import logging
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, override
 
 from homeassistant.exceptions import ConfigEntryError
 
 from custom_components.svitlo_yeah.api.dtek.json import (
+    ATTENTION_KEY,
     DtekAPIJson,
     is_fact_schedule,
     usable_preset,
@@ -38,10 +39,13 @@ class DtekCoordinatorJson(DtekCoordinatorBase[DtekAPIJson]):
         self.api = DtekAPIJson(hass, urls, self.group)
 
     def _source_data(self) -> dict | None:
-        """Keep the fact and the preset schedule that the API reads."""
+        """Keep the fact and the preset schedule that the API reads, and the warning."""
         if self.api.data is None:
             return None
-        return {"fact": self.api.data, "preset": self.api.preset_data}
+        data = {"fact": self.api.data, "preset": self.api.preset_data}
+        if self.api.has_attention:
+            data[ATTENTION_KEY] = self.api.attention
+        return data
 
     def _restore_source_data(self, source: dict) -> None:
         """Give the kept schedule back to the API, until the source is fresh."""
@@ -50,3 +54,14 @@ class DtekCoordinatorJson(DtekCoordinatorBase[DtekAPIJson]):
         if is_fact_schedule(fact):
             self.api.data = fact
             self.api.preset_data = usable_preset(source.get("preset"))
+            self.api.has_attention = ATTENTION_KEY in source
+            attention = source.get(ATTENTION_KEY)
+            self.api.attention = attention if isinstance(attention, str) else None
+
+    @property
+    @override
+    def electricity_attributes(self) -> dict[str, str | None]:
+        """Give the warning of the DTEK site, when the feed has the key for it."""
+        if not self.api.has_attention:
+            return {}
+        return {ATTENTION_KEY: self.api.attention}
