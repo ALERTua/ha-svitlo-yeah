@@ -124,16 +124,16 @@ TRANSLATION_KEY_GROUP_CHANGED_MESSAGE: Final = common_translation_key(
 # aiohttp refuses such a header (issue #71).
 DTEK_PROVIDER_URLS: dict[str, list[str]] = {
     "kyiv_region": [
-        "https://raw.githubusercontent.com/Baskerville42/outage-data-ua/main/data/kyiv-region.json",
+        "https://raw.githubusercontent.com/uapowerguardkit/outage-data-ua/main/data/kyiv-region.json",
     ],
     "kyiv": [
-        "https://raw.githubusercontent.com/Baskerville42/outage-data-ua/main/data/kyiv.json",
+        "https://raw.githubusercontent.com/uapowerguardkit/outage-data-ua/main/data/kyiv.json",
     ],
     "dnipro": [
-        "https://raw.githubusercontent.com/Baskerville42/outage-data-ua/main/data/dnipro.json",
+        "https://raw.githubusercontent.com/uapowerguardkit/outage-data-ua/main/data/dnipro.json",
     ],
     "odesa": [
-        "https://raw.githubusercontent.com/Baskerville42/outage-data-ua/main/data/odesa.json",
+        "https://raw.githubusercontent.com/uapowerguardkit/outage-data-ua/main/data/odesa.json",
     ],
     "khmelnytskyi": [
         "https://raw.githubusercontent.com/yaroslav2901/OE_OUTAGE_DATA/main/data/Khmelnytskoblenerho.json",
