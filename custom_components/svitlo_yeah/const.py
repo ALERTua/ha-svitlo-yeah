@@ -158,7 +158,7 @@ DTEK_PROVIDER_URLS: dict[str, list[str]] = {
         "https://raw.githubusercontent.com/yaroslav2901/OE_OUTAGE_DATA/main/data/Zaporizhzhiaoblenergo.json",
     ],
     "vinnytsia": [
-        "https://raw.githubusercontent.com/olnet93/gpv-voe-vinnytsia/main/data/Vinnytsiaoblenerho.json",
+        "https://raw.githubusercontent.com/oldevnet/eos_ua/main/data/Vinnytsiaoblenerho.json",
         "https://raw.githubusercontent.com/vn-progr/gpv-voe-vinnytsia/main/data/Vinnytsiaoblenerho.json",
     ],
     "zhytomyr": [
@@ -175,5 +175,8 @@ DTEK_PROVIDER_URLS: dict[str, list[str]] = {
     ],
     "cherkasy": [
         "https://raw.githubusercontent.com/yaroslav2901/OE_OUTAGE_DATA/main/data/Cherkasyoblenergo.json",
+    ],
+    "kropyvnytskyi": [
+        "https://raw.githubusercontent.com/oldevnet/eos_ua/main/data/Kirovohradoblenerho.json",
     ],
 }
