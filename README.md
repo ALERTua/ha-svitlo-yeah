@@ -265,7 +265,7 @@ automation:
 
 | Event                        | Description                             |
 |------------------------------|-----------------------------------------|
-| **svitlo_yeah_data_changed** | Fired when outage data actually changes |
+| **svitlo_yeah_data_changed** | Fired when outage data actually changes. Not while the source doesn't list the group, nor when the group comes back with the same outages |
 | **svitlo_yeah_group_changed** | Fired when the check of an address gives a Yasno entry a new group |
 
 <details>

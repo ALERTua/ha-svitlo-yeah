@@ -209,10 +209,13 @@ class IntegrationCoordinator[ApiT: OutageApi, ProviderIdT: str | int](
             return
         await self._async_use_answer(answer)
 
-        now = dt_utils.now()
-        self.check_outage_data_changed(
-            self.api.get_events(now, now + CHANGE_CHECK_WINDOW), now
-        )
+        # A source that dropped the group, often for one commit of a feed, has no
+        # events for it: no change of the schedule until the group comes back
+        if self.group_listed is not False:
+            now = dt_utils.now()
+            self.check_outage_data_changed(
+                self.api.get_events(now, now + CHANGE_CHECK_WINDOW), now
+            )
         await self._async_store_last_data()
         await self._async_after_update()
 

@@ -167,3 +167,45 @@ async def test_the_same_schedule_fires_no_event_all_day(hass, aioclient_mock, fr
     assert coordinator.outage_data_last_changed is not None
     assert await hass.config_entries.async_unload(entry.entry_id)
     await hass.async_block_till_done()
+
+
+async def test_a_group_missing_from_the_source_is_no_change(hass, aioclient_mock):
+    """
+    A feed that drops the group for a while fires no event, nor does its return.
+
+    A commit of the Prykarpattia feed once held only 6 of its 12 groups.
+    """
+    fact = fact_with_an_outage_today(datetime.now(UTC))
+    dtek_answers(aioclient_mock, fact)
+    entry = MockConfigEntry(domain=DOMAIN, data=DTEK_KYIV_REGION_1_1)
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    changes = async_capture_events(hass, EVENT_DATA_CHANGED)
+    coordinator = entry.runtime_data
+
+    async def answer(fact: dict) -> None:
+        aioclient_mock.clear_requests()
+        dtek_answers(aioclient_mock, fact)
+        await coordinator.async_refresh()
+        await hass.async_block_till_done()
+
+    without = fact_with_an_outage_today(datetime.now(UTC))
+    for day in without["data"].values():
+        del day["GPV1.1"]
+    await answer(without)
+    assert coordinator.group_listed is False
+    assert changes == []
+
+    await answer(fact)
+    assert coordinator.group_listed is True
+    assert changes == []
+
+    # A change while the group was missing still counts once it is back
+    await answer(without)
+    for day in fact["data"].values():
+        day["GPV1.1"] = {str(hour): "yes" for hour in range(1, 25)}
+    await answer(fact)
+    assert len(changes) == 1
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    await hass.async_block_till_done()
