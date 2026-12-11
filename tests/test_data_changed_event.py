@@ -15,6 +15,10 @@ from custom_components.svitlo_yeah.const import (
     EVENT_DATA_CHANGED,
     YASNO_REGIONS_ENDPOINT,
 )
+from custom_components.svitlo_yeah.coordinator.coordinator import (
+    OUTAGES_BEFORE_GAP,
+    store_key,
+)
 from tests.helpers import (
     DTEK_KYIV_REGION_1_1,
     YASNO_KYIV,
@@ -207,5 +211,56 @@ async def test_a_group_missing_from_the_source_is_no_change(hass, aioclient_mock
         day["GPV1.1"] = {str(hour): "yes" for hour in range(1, 25)}
     await answer(fact)
     assert len(changes) == 1
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    await hass.async_block_till_done()
+
+
+@pytest.mark.parametrize(
+    ("other_outages", "expected_events"),
+    [(False, 0), (True, 1)],
+    ids=["same_outages", "other_outages"],
+)
+async def test_a_restart_while_the_group_is_missing(
+    hass, aioclient_mock, hass_storage, other_outages, expected_events
+):
+    """
+    A restart in the gap compares the return with the outages from before the gap.
+
+    The store keeps the feed without the group, and its empty schedule must not
+    count as the last one.
+    """
+    fact = fact_with_an_outage_today(datetime.now(UTC))
+    dtek_answers(aioclient_mock, fact)
+    entry = MockConfigEntry(domain=DOMAIN, data=DTEK_KYIV_REGION_1_1)
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    changes = async_capture_events(hass, EVENT_DATA_CHANGED)
+
+    async def answer(fact: dict) -> None:
+        aioclient_mock.clear_requests()
+        dtek_answers(aioclient_mock, fact)
+        await entry.runtime_data.async_refresh()
+        await hass.async_block_till_done()
+
+    without = fact_with_an_outage_today(datetime.now(UTC))
+    for day in without["data"].values():
+        del day["GPV1.1"]
+    await answer(without)
+    assert entry.runtime_data.group_listed is False
+    assert OUTAGES_BEFORE_GAP in hass_storage[store_key(entry.entry_id)]["data"]
+
+    # The reload reads the store, as a restart of Home Assistant does
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert entry.runtime_data.group_listed is False
+
+    if other_outages:
+        for day in fact["data"].values():
+            day["GPV1.1"] = {str(hour): "yes" for hour in range(1, 25)}
+    await answer(fact)
+    assert entry.runtime_data.group_listed is True
+    assert len(changes) == expected_events
+    assert OUTAGES_BEFORE_GAP not in hass_storage[store_key(entry.entry_id)]["data"]
     assert await hass.config_entries.async_unload(entry.entry_id)
     await hass.async_block_till_done()

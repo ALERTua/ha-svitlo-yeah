@@ -119,6 +119,29 @@ class TestYasnoPlannedOutageEvent:
             # noinspection PyDataclass
             event.start = dt.datetime(2025, 1, 28, 10, 0, 0, tzinfo=dt.UTC)
 
+    @pytest.mark.parametrize(
+        "event",
+        [
+            PlannedOutageEvent(
+                event_type=PlannedOutageEventType.DEFINITE,
+                start=dt.datetime(2025, 1, 27, 10, 30, tzinfo=dt.UTC),
+                end=dt.datetime(2025, 1, 27, 12, 0, tzinfo=dt.UTC),
+            ),
+            PlannedOutageEvent(
+                event_type=PlannedOutageEventType.EMERGENCY,
+                start=dt.date(2025, 1, 27),
+                end=dt.date(2025, 1, 28),
+                all_day=True,
+            ),
+        ],
+        ids=["times", "all_day"],
+    )
+    def test_the_dict_gives_the_same_event(self, event):
+        """An event that the store kept as a dict comes back equal, with its types."""
+        restored = PlannedOutageEvent.from_dict(event.as_dict())
+        assert restored == event
+        assert type(restored.start) is type(event.start)
+
 
 class TestYasnoAddress:
     """Test YasnoAddress: the address of an entry, and its text."""

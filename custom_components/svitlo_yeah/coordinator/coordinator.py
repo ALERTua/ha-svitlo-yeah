@@ -51,6 +51,9 @@ STORE_VERSION = 1
 # it, and after a crash the kept time is about this much older than the real one.
 ANSWER_TIME_SAVE_DELAY = 3600
 LAST_SOURCE_ANSWER = "last_source_answer"
+# While the source lacks the group, the store keeps the outages from before, so that a
+# restart in the gap does not take the empty schedule of the gap as the last one
+OUTAGES_BEFORE_GAP = "outages_before_gap"
 
 
 def group_not_listed_issue_id(entry_id: str) -> str:
@@ -186,9 +189,12 @@ class IntegrationCoordinator[ApiT: OutageApi, ProviderIdT: str | int](
         self._restore_source_data(stored["source"])
         # The first answer is a change only if it differs from the kept schedule
         now = dt_utils.now()
-        self.initialize_outage_data_tracking(
-            self.api.get_events(now, now + CHANGE_CHECK_WINDOW)
-        )
+        events = self.api.get_events(now, now + CHANGE_CHECK_WINDOW)
+        # After a Reconfigure, the kept outages are of another group
+        kept_events = stored.get(OUTAGES_BEFORE_GAP)
+        if kept_events is not None and stored.get("group") == self.group:
+            events = [PlannedOutageEvent.from_dict(event) for event in kept_events]
+        self.initialize_outage_data_tracking(events)
         if changed := stored.get("outage_data_last_changed"):
             self.outage_data_last_changed = dt_utils.parse_datetime(changed)
         # A store of an older version has no such time
@@ -247,7 +253,7 @@ class IntegrationCoordinator[ApiT: OutageApi, ProviderIdT: str | int](
         """Return the data to keep across a restart, or None without data to keep."""
         if (source := self._source_data()) is None:
             return None
-        return {
+        data = {
             "source": source,
             "group": self.group,
             "group_listed": self.group_listed,
@@ -260,6 +266,11 @@ class IntegrationCoordinator[ApiT: OutageApi, ProviderIdT: str | int](
                 self.last_source_answer.isoformat() if self.last_source_answer else None
             ),
         }
+        if self.group_listed is False and self._previous_outage_events is not None:
+            data[OUTAGES_BEFORE_GAP] = [
+                event.as_dict() for event in self._previous_outage_events
+            ]
+        return data
 
     async def _async_store_last_data(self, data: dict | None = None) -> None:
         """

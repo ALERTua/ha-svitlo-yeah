@@ -1,5 +1,6 @@
 """Models for Svitlo Yeah."""
 
+import datetime as dt
 from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import TYPE_CHECKING, Any
@@ -9,7 +10,6 @@ from custom_components.svitlo_yeah.const import CONF_CITY, CONF_HOUSE, CONF_STRE
 from .providers import YasnoProvider
 
 if TYPE_CHECKING:
-    import datetime as dt
     from collections.abc import Mapping
 
 __all__ = [
@@ -59,6 +59,27 @@ class PlannedOutageEvent:
     start: dt.datetime | dt.date
     end: dt.datetime | dt.date
     all_day: bool = False
+
+    def as_dict(self) -> dict[str, str | bool]:
+        """Return the event as JSON data, for the store of an entry."""
+        return {
+            "event_type": self.event_type.value,
+            "start": self.start.isoformat(),
+            "end": self.end.isoformat(),
+            "all_day": self.all_day,
+        }
+
+    @classmethod
+    def from_dict(cls, data: Mapping[str, Any]) -> PlannedOutageEvent:
+        """Create the event from the data of as_dict."""
+        # An all-day event has dates, and another event has times with their offset
+        parse = dt.date.fromisoformat if data["all_day"] else dt.datetime.fromisoformat
+        return cls(
+            event_type=PlannedOutageEventType(data["event_type"]),
+            start=parse(data["start"]),
+            end=parse(data["end"]),
+            all_day=data["all_day"],
+        )
 
 
 @dataclass
