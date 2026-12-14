@@ -33,6 +33,7 @@ from custom_components.svitlo_yeah.models import (
     ConnectivityState,
     PlannedOutageEvent,
     PlannedOutageEventType,
+    TomorrowSchedule,
 )
 
 if TYPE_CHECKING:
@@ -82,6 +83,14 @@ def _ends_after(event: PlannedOutageEvent, now: dt.datetime) -> bool:
         return event.end > now
     # The date of an all-day event is a day in Kyiv
     return event.end > now.astimezone(TZ_UA).date()
+
+
+def _overlaps_day(event: PlannedOutageEvent, day: dt.date) -> bool:
+    """Return whether the event takes a part of the day in Kyiv."""
+    if not isinstance(event.start, dt.datetime):
+        return event.start <= day < event.end
+    day_start = dt.datetime.combine(day, dt.time.min, tzinfo=TZ_UA)
+    return event.start < day_start + dt.timedelta(days=1) and event.end > day_start
 
 
 def _without_answer_time(data: dict | None) -> dict | None:
@@ -492,6 +501,40 @@ class IntegrationCoordinator[ApiT: OutageApi, ProviderIdT: str | int](
             return None
         event = self.get_current_event()
         return self._event_to_state(event)
+
+    def tomorrow_schedule_at(self, now: dt.datetime) -> TomorrowSchedule | None:
+        """
+        Return the schedule of the day after now in Kyiv, or None without an answer.
+
+        Only the source tells a day without outages from a day that it did not
+        publish yet, because both days have no events.
+        """
+        day = now.astimezone(TZ_UA).date() + dt.timedelta(days=1)
+        published = self.api.is_day_published(day)
+        if published is None:
+            return None
+        if not published:
+            return TomorrowSchedule.NOT_PUBLISHED
+        day_start = dt.datetime.combine(day, dt.time.min, tzinfo=TZ_UA)
+        types = {
+            event.event_type
+            for event in self.api.get_events(
+                day_start, day_start + dt.timedelta(days=1)
+            )
+            if _overlaps_day(event, day)
+        }
+        if PlannedOutageEventType.EMERGENCY in types:
+            return TomorrowSchedule.EMERGENCY
+        if PlannedOutageEventType.DEFINITE in types:
+            return TomorrowSchedule.OUTAGES
+        return TomorrowSchedule.NO_OUTAGES
+
+    @property
+    def tomorrow_schedule(self) -> str | None:
+        """Get the schedule of tomorrow, or None while the source lists other groups."""
+        if self.group_listed is False:
+            return None
+        return self.tomorrow_schedule_at(dt_utils.now())
 
     @property
     def electricity_attributes(self) -> dict[str, str | None]:

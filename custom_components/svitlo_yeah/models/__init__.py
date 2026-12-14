@@ -16,6 +16,7 @@ __all__ = [
     "ConnectivityState",
     "PlannedOutageEvent",
     "PlannedOutageEventType",
+    "TomorrowSchedule",
     "YasnoAddress",
     "YasnoAddressItem",
     "YasnoPlannedOutageDayStatus",
@@ -49,6 +50,15 @@ class ConnectivityState(StrEnum):
     STATE_EMERGENCY = "emergency"
     STATE_NORMAL = "normal"
     STATE_PLANNED_OUTAGE = "planned_outage"
+
+
+class TomorrowSchedule(StrEnum):
+    """The schedule of tomorrow, as the source gives it."""
+
+    NOT_PUBLISHED = "not_published"
+    NO_OUTAGES = "no_outages"
+    OUTAGES = "outages"
+    EMERGENCY = "emergency"
 
 
 @dataclass(frozen=True)

@@ -301,6 +301,26 @@ class DtekAPIBase:
         events = _merge_adjacent_events(events)
         return [e for e in events if not (e.end <= start_date or e.start >= end_date)]
 
+    def is_day_published(self, day: dt.date) -> bool | None:
+        """
+        Tell whether the fact schedule has the day in Kyiv for the group.
+
+        A feed adds the day of tomorrow only when the provider publishes it, also
+        when the day has no outages. None: no fact days, no group, or a day
+        without the group.
+        """
+        fact_days = (self.data or {}).get("data")
+        if not isinstance(fact_days, dict) or not self.group:
+            return None
+        for key, day_data in fact_days.items():
+            day_start = fact_day_start(key)
+            if day_start is None or day_start.date() != day:
+                continue
+            if isinstance(day_data, dict) and f"GPV{self.group}" in day_data:
+                return True
+            return None
+        return False
+
     def get_updated_on(self) -> dt.datetime | None:
         """Get the updated on timestamp."""
         if not self.data or "update" not in self.data:

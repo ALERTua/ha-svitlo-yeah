@@ -14,6 +14,7 @@ from homeassistant.util import dt as dt_utils
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
+    from datetime import date
 
     from homeassistant.core import HomeAssistant
 
@@ -504,6 +505,28 @@ class YasnoApi:
             return None
 
         return parse_timestamp(group_data["updatedOn"])
+
+    def is_day_published(self, day: date) -> bool | None:
+        """
+        Tell whether Yasno gave the schedule of the day in Kyiv.
+
+        WaitingForSchedule, or no such day, is not published. None: no data of
+        the group, or a status that the integration does not know.
+        """
+        if not self._get_group_data():
+            return None
+        for status, _, day_dt in self._days():
+            if day_dt.date() != day:
+                continue
+            if status == YasnoPlannedOutageDayStatus.STATUS_WAITING_FOR_SCHEDULE.value:
+                return False
+            if status in (
+                YasnoPlannedOutageDayStatus.STATUS_SCHEDULE_APPLIES.value,
+                YasnoPlannedOutageDayStatus.STATUS_EMERGENCY_SHUTDOWNS.value,
+            ):
+                return True
+            return None
+        return False
 
     def get_current_event(self, at: datetime) -> PlannedOutageEvent | None:
         """Get the current event."""

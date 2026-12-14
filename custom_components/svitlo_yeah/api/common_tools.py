@@ -33,6 +33,9 @@ class OutageApi(Protocol):
     def get_updated_on(self) -> dt.datetime | None:
         """Return when the source last updated the schedule, or None."""
 
+    def is_day_published(self, day: dt.date) -> bool | None:
+        """Return whether the source gave the schedule of a day in Kyiv, or None."""
+
 
 def parse_timestamp(timestamp_str: str) -> dt.datetime | None:
     """

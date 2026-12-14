@@ -190,5 +190,7 @@ class IntegrationSensor(IntegrationEntity, SensorEntity):
             "event_end": current_event.end if current_event else None,
             "supported_states": self.options,
             "current_state": self.state,
+            # Only the source tells a day without outages from a day not published yet
+            "tomorrow_schedule": self.coordinator.tomorrow_schedule,
             **self.coordinator.electricity_attributes,
         }

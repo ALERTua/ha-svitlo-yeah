@@ -65,6 +65,7 @@ async def async_get_config_entry_diagnostics(
         "group": coordinator.group,
         "group_listed": coordinator.group_listed,
         "current_state": coordinator.current_state,
+        "tomorrow_schedule": coordinator.tomorrow_schedule,
         "last_update_success": coordinator.last_update_success,
         "last_exception": (
             repr(coordinator.last_exception) if coordinator.last_exception else None
