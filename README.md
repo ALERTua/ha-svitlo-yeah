@@ -213,7 +213,7 @@ The integration creates the following entities in Home Assistant:
 
 | Entity                                                                                   | Type             | Purpose                                                          | Description                                                                                                                                                                                                                                                                                                                                              |
 |------------------------------------------------------------------------------------------|------------------|------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| **Electricity**                                                                          | Enum Sensor      | Shows current power connectivity state according to the calendar | Indicates the current electricity status with three possible states: `connected` (normal power), `planned_outage` (scheduled blackout), or `emergency` (unscheduled blackout). Shows `unknown` while the source has no schedule for the configured group. Shows `connected` while the integration has no DTEK schedule, for example for a new entry while the source has no fresh data, because the integration has no outage events then. Reflects the calendar state and shows if there is an ongoing outage event at the moment. Provides additional attributes including event details when an outage is active. A DTEK source whose feed gives the warning of the DTEK site adds the attribute `attention`: the text of the warning window, or `null` while the site shows no warning. The attribute `tomorrow_schedule` tells a tomorrow without outages from a tomorrow that is not published yet, which the calendar cannot, because both days have no outage events: `not_published` (Yasno waits for the schedule, or the DTEK JSON source has no such day yet), `no_outages`, `outages`, or `emergency` (Yasno only). It is `null` while the source has no schedule for the configured group, or when the DTEK JSON source has no days at all. A DTEK JSON source adds tomorrow only when the provider publishes it. The attribute follows the regular update, so after midnight it shows the new tomorrow at the next update. |
+| **Electricity**                                                                          | Enum Sensor      | Shows current power connectivity state according to the calendar | Indicates the current electricity status with three possible states: `connected` (normal power), `planned_outage` (scheduled blackout), or `emergency` (unscheduled blackout). Shows `unknown` while the source has no schedule for the configured group. Shows `connected` while the integration has no DTEK schedule, for example for a new entry while the source has no fresh data, because the integration has no outage events then. Reflects the calendar state and shows if there is an ongoing outage event at the moment. Provides additional attributes including event details when an outage is active. A DTEK source whose feed gives the warning of the DTEK site adds the attribute `attention`: the text of the warning window, or `null` while the site shows no warning. The attribute `tomorrow_schedule` tells whether the schedule for tomorrow is out. See the details below the table. |
 | [**Schedule Updated On**](/custom_components/svitlo_yeah/translations/uk.json)           | Timestamp Sensor | Shows when outage schedule was last updated by the provider      | Displays the timestamp when the energy provider last updated the outage schedule on their servers. Reflects server-side data changes, not client fetch times.                                                                                                                                                                                            |
 | [**Schedule Data Changed On**](/custom_components/svitlo_yeah/translations/uk.json)      | Timestamp Sensor | Shows when actual outage schedule data changed                   | Tracks the timestamp when the actual data was modified. Useful for notifications when schedules are updated. See examples.                                                                                                                                                                                                                               |
 | [**Next Planned Outage**](/custom_components/svitlo_yeah/translations/uk.json)           | Timestamp Sensor | Shows the start time of the next planned outage                  | Displays the timestamp when the upcoming planned outage is planned to begin. Null when there are no planned outages.                                                                                                                                                                                                                                     |
@@ -239,6 +239,42 @@ automation:
       - action: notify.notify
         data:
           message: "The outage source did not answer for an hour."
+```
+
+</details>
+
+<details>
+<summary>The attribute tomorrow_schedule: is the schedule for tomorrow out?</summary>
+
+The calendar has no events for a tomorrow without outages, and no events for a tomorrow that the provider did not publish yet. This attribute of the **Electricity** sensor tells the two apart.
+
+| Value | Meaning |
+|---|---|
+| `not_published` | The provider did not publish the schedule for tomorrow yet. |
+| `no_outages` | The schedule for tomorrow is out, and your group has no outages. |
+| `outages` | The schedule for tomorrow is out, and your group has at least one outage. An outage that starts today and continues after midnight counts too. |
+| `emergency` | Yasno announced emergency outages for tomorrow. Only Yasno gives this value. |
+| `null` | The source gives no answer about your group for tomorrow, for example while it does not list your group. |
+
+The schedule for tomorrow usually comes out in the evening. The attribute changes at the next regular update, in 15 minutes or less. After midnight, tomorrow is a new day, so the value goes back to `not_published` in 15 minutes or less.
+
+If a `state` trigger on the **Electricity** sensor has no `to:` or `from:`, a change of this attribute also starts the automation. To follow only this value, add `attribute: tomorrow_schedule` to the trigger. Replace the entity id with the id of the sensor of your entry.
+
+```yaml
+automation:
+  - alias: "Schedule for tomorrow is out"
+    triggers:
+      - trigger: state
+        entity_id: sensor.kyiv_oblast_1_1_electricity
+        attribute: tomorrow_schedule
+        to:
+          - no_outages
+          - outages
+          - emergency
+    actions:
+      - action: notify.notify
+        data:
+          message: "Schedule for tomorrow: {{ trigger.to_state.attributes.tomorrow_schedule }}"
 ```
 
 </details>
