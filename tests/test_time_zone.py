@@ -15,7 +15,7 @@ from custom_components.svitlo_yeah.const import (
     TZ_UA,
     YASNO_REGIONS_ENDPOINT,
 )
-from custom_components.svitlo_yeah.models import ConnectivityState
+from custom_components.svitlo_yeah.models import ConnectivityState, TomorrowSchedule
 from tests.helpers import (
     DTEK_KYIV_REGION_1_1,
     KYIV_REGION_URLS,
@@ -221,6 +221,8 @@ async def test_yasno_emergency_today_and_an_outage_tomorrow(
     assert [e.unique_id for e in entities if e.disabled] == [f"{entry.entry_id}_group"]
     assert entry.runtime_data.current_state == ConnectivityState.STATE_EMERGENCY
     assert entry.runtime_data.next_event.start == TUESDAY + timedelta(hours=1)
+    # The emergency of today is no part of tomorrow, in each time zone of HA
+    assert entry.runtime_data.tomorrow_schedule == TomorrowSchedule.OUTAGES
     await _unload(hass, entry)
 
 
