@@ -140,6 +140,10 @@
         "dtekjsonprovider_kharkiv": "DTEK — Kharkiv and Oblast — KhOE",
         "dtekjsonprovider_cherkasy": "DTEK — Cherkasy and Oblast — ChOE",
         "dtekjsonprovider_kropyvnytskyi": "DTEK — Kropyvnytskyi and Oblast — KOE",
+        "dtekjsonprovider_lutsk": "DTEK — Lutsk and Oblast — VOE",
+        "dtekjsonprovider_sumy": "DTEK — Sumy and Oblast — SOE",
+        "dtekjsonprovider_mykolaiv": "DTEK — Mykolaiv and Oblast — MOE",
+        "dtekjsonprovider_chernivtsi": "DTEK — Chernivtsi and Oblast — ChOE",
         "yasnoprovider_25_902": "Yasno — Kyiv — DTEK",
         "yasnoprovider_3_301": "Yasno — Dnipro — DnEM",
         "yasnoprovider_3_303": "Yasno — Dnipro — CEK"
@@ -280,6 +284,10 @@
     "rivne": "Rivne",
     "kharkiv": "Kharkiv",
     "cherkasy": "Cherkasy",
-    "kropyvnytskyi": "Kropyvnytskyi"
+    "kropyvnytskyi": "Kropyvnytskyi",
+    "lutsk": "Lutsk",
+    "sumy": "Sumy",
+    "mykolaiv": "Mykolaiv",
+    "chernivtsi": "Chernivtsi"
   }
 }

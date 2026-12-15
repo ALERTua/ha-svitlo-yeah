@@ -140,6 +140,10 @@
         "dtekjsonprovider_kharkiv": "ДТЕК — Харків та Область — ХОЕ",
         "dtekjsonprovider_cherkasy": "ДТЕК — Черкаси та Область — ЧОЕ",
         "dtekjsonprovider_kropyvnytskyi": "ДТЕК — Кропивницький та Область — КОЕ",
+        "dtekjsonprovider_lutsk": "ДТЕК — Луцьк та Область — ВОЕ",
+        "dtekjsonprovider_sumy": "ДТЕК — Суми та Область — СОЕ",
+        "dtekjsonprovider_mykolaiv": "ДТЕК — Миколаїв та Область — МОЕ",
+        "dtekjsonprovider_chernivtsi": "ДТЕК — Чернівці та Область — ЧОЕ",
         "yasnoprovider_25_902": "Yasno — Київ — ДТЕК",
         "yasnoprovider_3_301": "Yasno — Дніпро — ДнЕМ",
         "yasnoprovider_3_303": "Yasno — Дніпро — ЦЕК"
@@ -280,6 +284,10 @@
     "rivne": "Рівне",
     "kharkiv": "Харків",
     "cherkasy": "Черкаси",
-    "kropyvnytskyi": "Кропивницький"
+    "kropyvnytskyi": "Кропивницький",
+    "lutsk": "Луцьк",
+    "sumy": "Суми",
+    "mykolaiv": "Миколаїв",
+    "chernivtsi": "Чернівці"
   }
 }

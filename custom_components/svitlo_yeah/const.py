@@ -179,4 +179,16 @@ DTEK_PROVIDER_URLS: dict[str, list[str]] = {
     "kropyvnytskyi": [
         "https://raw.githubusercontent.com/oldevnet/eos_ua/main/data/Kirovohradoblenerho.json",
     ],
+    "lutsk": [
+        "https://raw.githubusercontent.com/oldevnet/eos_ua/main/data/Volynoblenerho.json",
+    ],
+    "sumy": [
+        "https://raw.githubusercontent.com/oldevnet/eos_ua/main/data/Sumyoblenerho.json",
+    ],
+    "mykolaiv": [
+        "https://raw.githubusercontent.com/oldevnet/eos_ua/main/data/Mykolaivoblenerho.json",
+    ],
+    "chernivtsi": [
+        "https://raw.githubusercontent.com/oldevnet/eos_ua/main/data/Chernivtsioblenerho.json",
+    ],
 }

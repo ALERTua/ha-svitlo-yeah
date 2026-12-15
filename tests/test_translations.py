@@ -30,8 +30,8 @@ REGION_OPTIONS = ("dtekjsonprovider_",)
 # them, for example Khmelnytskyi, Chernihiv and Zhytomyr
 LATIN = dict(
     zip(
-        "ВЕЖЗКЛОПРТХЧ",
-        ("V", "E", "Zh", "Z", "K", "L", "O", "P", "R", "T", "Kh", "Ch"),
+        "ВЕЖЗКЛМОПРСТХЧ",
+        ("V", "E", "Zh", "Z", "K", "L", "M", "O", "P", "R", "S", "T", "Kh", "Ch"),
         strict=True,
     )
 )
@@ -321,7 +321,7 @@ def test_each_ukrainian_abbreviation_spells_the_english_one():
         for key, parts in _option_parts("uk").items()
         if key.startswith(REGION_OPTIONS) and len(parts) == 3
     }
-    assert len(ukrainian) == 14  # the options of the oblenergos
+    assert len(ukrainian) == 18  # the options of the oblenergos
 
     assert {
         key: "".join(LATIN[letter] for letter in abbreviation)

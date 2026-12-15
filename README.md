@@ -41,6 +41,10 @@ providing outage calendars, countdown timers, and status updates. It needs Home 
 | **Cherkasy and Oblast**        | ChOE     | [yaroslav2901/OE_OUTAGE_DATA](https://github.com/yaroslav2901/OE_OUTAGE_DATA/blob/main/data/Cherkasyoblenergo.json)                                                                                                                     |
 | **Kropyvnytskyi and Oblast** | KOE | [oldevnet/eos_ua](https://github.com/oldevnet/eos_ua/blob/main/data/Kirovohradoblenerho.json) |
 | **Vinnytsia and Oblast**       | VOE      | [oldevnet/eos_ua](https://github.com/oldevnet/eos_ua/blob/main/data/Vinnytsiaoblenerho.json)<br/>[vn-progr/gpv-voe-vinnytsia](https://github.com/vn-progr/gpv-voe-vinnytsia/blob/main/data/Vinnytsiaoblenerho.json) |
+| **Lutsk and Oblast** | VOE | [oldevnet/eos_ua](https://github.com/oldevnet/eos_ua/blob/main/data/Volynoblenerho.json) |
+| **Sumy and Oblast** | SOE | [oldevnet/eos_ua](https://github.com/oldevnet/eos_ua/blob/main/data/Sumyoblenerho.json) |
+| **Mykolaiv and Oblast** | MOE | [oldevnet/eos_ua](https://github.com/oldevnet/eos_ua/blob/main/data/Mykolaivoblenerho.json) |
+| **Chernivtsi and Oblast** | ChOE | [oldevnet/eos_ua](https://github.com/oldevnet/eos_ua/blob/main/data/Chernivtsioblenerho.json) |
 
 The sources on GitHub give no emergency state. During emergency outages, the power can go off outside their schedule. The Electricity sensor of an outage-data-ua source has the attribute `attention` with the warning of the DTEK site. An empty attribute does not mean that no emergency outage happens. The Yasno API gives the emergency state for Kyiv and Dnipro.
 
