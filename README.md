@@ -447,12 +447,13 @@ The integration keeps the last schedule of each entry, also across a restart of 
 - [soe.com.ua](https://www.soe.com.ua/consumers/shutdowns?tab=hourly-schedules) closed its schedule API to other programs.
 - [sm.e-svitlo.com.ua](https://sm.e-svitlo.com.ua/) stopped giving outage data. Its outage section is empty, and the site sends each user to [the schedule on the site of Sumyoblenergo](https://www.soe.com.ua/consumers/shutdowns?tab=hourly-schedules).
 
-No other open source of the Sumy schedule exists, so the integration has no replacement for this entry. The integration does not delete the entry itself.
+The Sumy and Oblast schedule now comes from [oldevnet/eos_ua](https://github.com/oldevnet/eos_ua/blob/main/data/Sumyoblenerho.json), a source of a different type. The integration cannot change the old entry to the new source, and it does not delete the entry itself.
 
 **Resolution:**
 
-1. Go to **Settings** → **Devices & services** → **Svitlo Yeah!**.
-2. Next to the entry, select the three dots **⋮** menu, and select **Delete**. The repair message disappears with the entry.
+1. Add a new entry of the integration with the provider **DTEK — Sumy and Oblast — SOE**, and select your group.
+2. Go to **Settings** → **Devices & services** → **Svitlo Yeah!**.
+3. Next to the old entry, select the three dots **⋮** menu, and select **Delete**. The repair message disappears with the entry.
 
 </details>
 

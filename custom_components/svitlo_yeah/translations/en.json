@@ -5,7 +5,7 @@
       "already_configured": "The integration already has an entry for this group of this provider, or for this address.",
       "reconfigure_successful": "The entry now uses the new group or the new address. To update the entity IDs, open the device and select Recreate entity IDs.",
       "reconfigure_unchanged": "The entry already uses this group and this address. Nothing changed.",
-      "provider_removed": "Version 0.11.0 of the integration removed the source {provider}, so Reconfigure cannot change this entry. The source stopped giving the outage schedule to other programs. The integration has no other source of this schedule. Delete this entry: go to Settings > Devices & services > {integration}, open the menu of this entry, and select Delete.",
+      "provider_removed": "Version 0.11.0 of the integration removed the source {provider}, so Reconfigure cannot change this entry. The source stopped giving the outage schedule to other programs. The schedule of Sumy and Oblast now comes from the provider «DTEK — Sumy and Oblast — SOE». Add a new entry with that provider. Delete this entry: go to Settings > Devices & services > {integration}, open the menu of this entry, and select Delete.",
       "unknown_provider_type": "This entry has the unknown provider type «{provider_type}», so Reconfigure cannot change it. Delete the entry and add it again.",
       "yasno_connection_error": "Failed to get the Yasno groups.\nThe Yasno API is unreachable, or it has no groups for this provider now.\nMake sure that Home Assistant can connect to the Internet, and try again later.\n{url}",
       "dtek_json_unavailable": "No data source gave a schedule that the integration can read.\nThe source is unreachable, or its data has a format that the integration does not know.\nMake sure that Home Assistant can connect to the Internet, and try again later.\n{urls}",
@@ -225,7 +225,7 @@
     },
     "provider_removed": {
       "title": "Version 0.11.0 removed the source of {entry}",
-      "description": "Version 0.11.0 of the integration removed the source {provider}, so the integration cannot load the entry «{entry}». The source stopped giving the outage schedule to other programs. The integration has no other source of this schedule. To delete the entry, go to Settings > Devices & services > {integration}, open the menu of this entry, and select Delete.\n\nThis message disappears when you delete the entry."
+      "description": "Version 0.11.0 of the integration removed the source {provider}, so the integration cannot load the entry «{entry}». The source stopped giving the outage schedule to other programs. The schedule of Sumy and Oblast now comes from the provider «DTEK — Sumy and Oblast — SOE». Add a new entry with that provider. To delete the entry, go to Settings > Devices & services > {integration}, open the menu of this entry, and select Delete.\n\nThis message disappears when you delete the entry."
     }
   },
   "exceptions": {
@@ -257,7 +257,7 @@
       "message": "This entry has no group. Delete the entry and add it again."
     },
     "provider_removed": {
-      "message": "Version 0.11.0 of the integration removed the source {provider}. The source stopped giving the outage schedule to other programs. The integration has no other source of this schedule. Delete this entry: go to Settings > Devices & services > {integration}, open the menu of this entry, and select Delete."
+      "message": "Version 0.11.0 of the integration removed the source {provider}. The source stopped giving the outage schedule to other programs. The schedule of Sumy and Oblast now comes from the provider «DTEK — Sumy and Oblast — SOE». Add a new entry with that provider. Delete this entry: go to Settings > Devices & services > {integration}, open the menu of this entry, and select Delete."
     }
   },
   "common": {
