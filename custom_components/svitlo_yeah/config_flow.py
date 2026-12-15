@@ -44,6 +44,7 @@ from .const import (
     CONF_REGION,
     CONF_STREET,
     DOMAIN,
+    DTEK_GROUP_PAGE_URLS,
     DTEK_PROVIDER_URLS,
     NAME,
     PROVIDER_TYPE_DTEK_JSON,
@@ -69,10 +70,6 @@ LOGGER = logging.getLogger(__name__)
 
 # The checkbox of the form that accepts outdated DTEK data
 CONF_ACKNOWLEDGE = "acknowledge"
-
-# The page where a user finds a DTEK group, for the text under the group field. A
-# Yasno region has its own page (yasno_region_page).
-DTEK_GROUP_PAGE_URL = "https://www.dtek-krem.com.ua/ua/shutdowns"
 
 # The option that ends a select of matches or of houses, and shows the address form
 SEARCH_AGAIN = "search_again"
@@ -817,10 +814,10 @@ class IntegrationConfigFlow(ConfigFlow, domain=DOMAIN):
             step_id="group",
             data_schema=data_schema,
             description_placeholders={
-                # Each Yasno region has its own page
+                # Each region has its own page
                 "url": self._yasno_page()
                 if provider_type == PROVIDER_TYPE_YASNO
-                else DTEK_GROUP_PAGE_URL,
+                else DTEK_GROUP_PAGE_URLS.get(provider_id, ""),
                 "source_note": source_note,
             },
         )

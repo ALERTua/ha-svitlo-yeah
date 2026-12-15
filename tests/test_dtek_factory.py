@@ -4,7 +4,10 @@ from unittest.mock import MagicMock, patch
 from urllib.parse import urlsplit
 
 from custom_components.svitlo_yeah.api.dtek.json import DtekAPIJson
-from custom_components.svitlo_yeah.const import DTEK_PROVIDER_URLS
+from custom_components.svitlo_yeah.const import (
+    DTEK_GROUP_PAGE_URLS,
+    DTEK_PROVIDER_URLS,
+)
 
 TEST_GROUP = "1.1"
 
@@ -47,3 +50,10 @@ def test_no_url_redirects_through_github_com():
         urlsplit(url).hostname for urls in DTEK_PROVIDER_URLS.values() for url in urls
     }
     assert "github.com" not in hosts
+
+
+def test_each_region_has_its_group_page():
+    """The group step of each region links a page of the company of that region."""
+    assert DTEK_GROUP_PAGE_URLS.keys() == DTEK_PROVIDER_URLS.keys()
+    # Each region has its own company, so no two regions share a page
+    assert len(set(DTEK_GROUP_PAGE_URLS.values())) == len(DTEK_GROUP_PAGE_URLS)
