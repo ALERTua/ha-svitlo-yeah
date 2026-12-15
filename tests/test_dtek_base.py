@@ -982,3 +982,58 @@ class TestDtekAPIBaseUnusualDays:
         day = dt.datetime.fromtimestamp(int(TEST_TIMESTAMP), tz=TZ_UA)
 
         assert api.get_events(day, day + dt.timedelta(days=1)) == []
+
+
+def _without_prefix(groups: dict) -> dict:
+    """Return the groups with the keys of the Chernivtsi feed: 1.1 for GPV1.1."""
+    return {key.removeprefix("GPV"): hours for key, hours in groups.items()}
+
+
+class TestDtekAPIBaseGroupsWithoutPrefix:
+    """A feed that names its groups without GPV gives the same schedule."""
+
+    @pytest.fixture
+    def bare_data(self, sample_data):
+        """Return the sample schedule with the group keys 1.1 and 1.2."""
+        day = sample_data["data"][TEST_TIMESTAMP]
+        return {**sample_data, "data": {TEST_TIMESTAMP: _without_prefix(day)}}
+
+    def test_groups(self, api, bare_data):
+        """The config flow offers the groups as the feed names them."""
+        api.data = bare_data
+        assert api.get_dtek_region_groups() == ["1.1", "1.2"]
+
+    def test_group_listed(self, api, bare_data):
+        """The configured group is listed, and another group is not."""
+        api.data = bare_data
+        assert api.is_group_listed() is True
+        api.group = "2.1"
+        assert api.is_group_listed() is False
+
+    def test_events(self, api, sample_data, bare_data):
+        """The events of the group are the events of the same group with GPV."""
+        day = dt.datetime.fromtimestamp(int(TEST_TIMESTAMP), tz=TZ_UA)
+        api.data = sample_data
+        expected = api.get_events(day, day + dt.timedelta(days=1))
+        assert expected
+
+        api.data = bare_data
+        assert api.get_events(day, day + dt.timedelta(days=1)) == expected
+
+    def test_day_published(self, api, bare_data):
+        """The day of the fact schedule is published for the group."""
+        api.data = bare_data
+        day = dt.datetime.fromtimestamp(int(TEST_TIMESTAMP), tz=TZ_UA).date()
+        assert api.is_day_published(day) is True
+
+    def test_scheduled_events(self, api):
+        """The weekly preset gives the events of the same preset with GPV."""
+        groups = {"GPV1.1": {str(day): {"10": "no", "11": "no"} for day in range(1, 8)}}
+        start = dt_utils.now(TZ_UA)
+        end = start + dt.timedelta(days=7)
+        api.preset_data = {"data": groups}
+        expected = api.get_scheduled_events(start, end)
+        assert expected
+
+        api.preset_data = {"data": _without_prefix(groups)}
+        assert api.get_scheduled_events(start, end) == expected

@@ -3,8 +3,12 @@
 import datetime as dt
 import logging
 from enum import Enum
+from typing import TYPE_CHECKING
 
 from homeassistant.util import dt as dt_utils
+
+if TYPE_CHECKING:
+    from collections.abc import Container
 
 from custom_components.svitlo_yeah.api.common_tools import (
     _merge_adjacent_events,
@@ -182,6 +186,19 @@ def _group_order(group: str) -> tuple[int, tuple[int, ...], str]:
     return 1, (), group
 
 
+def _group_key(groups: Container[str], group: str) -> str | None:
+    """
+    Return the key of the group among the group keys, or None without the group.
+
+    Most feeds name a group with the prefix, for example ``GPV1.1``. The Chernivtsi
+    feed names its groups ``1`` to ``12``, without the prefix.
+    """
+    for key in (f"GPV{group}", group):
+        if key in groups:
+            return key
+    return None
+
+
 class DtekAPIBase:
     """Base class for DTEK API implementations."""
 
@@ -266,7 +283,7 @@ class DtekAPIBase:
 
         if not listed:
             return None
-        return f"GPV{self.group}" in listed
+        return _group_key(listed, self.group) is not None
 
     def get_current_event(self, at: dt.datetime) -> PlannedOutageEvent | None:
         """Get the current event at a specific time."""
@@ -288,10 +305,10 @@ class DtekAPIBase:
             return []
 
         events = []
-        group_key = f"GPV{self.group}"
         for timestamp_str, day_data in self.data["data"].items():
             day_dt = fact_day_start(timestamp_str)
-            if day_dt is None or group_key not in day_data:
+            group_key = _group_key(day_data, self.group)
+            if day_dt is None or group_key is None:
                 continue
 
             group_hours = day_data[group_key]
@@ -316,7 +333,10 @@ class DtekAPIBase:
             day_start = fact_day_start(key)
             if day_start is None or day_start.date() != day:
                 continue
-            if isinstance(day_data, dict) and f"GPV{self.group}" in day_data:
+            if (
+                isinstance(day_data, dict)
+                and _group_key(day_data, self.group) is not None
+            ):
                 return True
             return None
         return False
@@ -334,11 +354,11 @@ class DtekAPIBase:
     ) -> list[PlannedOutageEvent]:
         """Get scheduled events within the date range from preset data."""
         preset_groups = self._preset_section("data")
-        if not preset_groups or not self.group:
+        group_key = _group_key(preset_groups, self.group) if self.group else None
+        if group_key is None:
             return []
 
         events = []
-        group_key = f"GPV{self.group}"
 
         # Generate events for the current week - they will be made recurring with rrule
         weeks_to_generate = 1
@@ -361,7 +381,7 @@ class DtekAPIBase:
                     continue
 
                 # Get the preset data for this day
-                day_data = preset_groups.get(group_key, {}).get(str(day_num), {})
+                day_data = preset_groups[group_key].get(str(day_num), {})
                 if not day_data:
                     continue
 
