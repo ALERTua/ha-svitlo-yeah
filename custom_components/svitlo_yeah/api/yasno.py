@@ -55,6 +55,10 @@ _HOUSE_REQUESTS_AT_ONCE: Final = 5
 _DIGITS: Final = "0123456789"
 # The number at the start of the number of a house, for the natural order
 _LEADING_NUMBER = re.compile(r"\d+")
+# The word of Yasno for one input of a house with several inputs, «1 ввод 2». Each
+# input can have its own group.
+_INPUT_WORD: Final = "ввод"
+_HOUSE_INPUT = re.compile(rf"(?P<house>.+?)\s+{_INPUT_WORD}\s+\d+", re.IGNORECASE)
 # The code of the 404 body for an id or an address that Yasno does not know
 _ENTRY_NOT_FOUND: Final = "EntryNotFound"
 # The kind of a place at the start of a name: a word with a dot («вул. », «м.»), or
@@ -178,6 +182,17 @@ def _one_match(
     if matches or len(items) >= YASNO_ADDRESS_MATCHES_CAP:
         return AddressResult.UNKNOWN
     return AddressResult.NOT_FOUND
+
+
+def _inputs_of(items: list[YasnoAddressItem], house: str) -> list[YasnoAddressItem]:
+    """Return the inputs of the house among the items: «1 ввод 1» is an input of «1»."""
+    wanted = normalize_name(house)
+    return [
+        item
+        for item in items
+        if (match := _HOUSE_INPUT.fullmatch(item.value.strip()))
+        and normalize_name(match["house"]) == wanted
+    ]
 
 
 def _minutes_to_time(minutes: int, dt: datetime) -> datetime:
@@ -774,7 +789,8 @@ class YasnoApi:
 
         Yasno changes its ids, so each level searches its stored name and takes the
         one item with that name. A house that is missing from its cut query stays
-        Unknown, because each other query that can find it gives a longer list.
+        Unknown, because each other query that can find it gives a longer list. A
+        house that Yasno lists only as its inputs goes to _resolve_inputs.
         """
         city_id = None
         if address.city is not None:
@@ -789,10 +805,51 @@ class YasnoApi:
         if isinstance(street, AddressResult):
             return street, None
 
-        house = _one_match(
-            await self.search_houses(street.id, address.house, city_id), address.house
-        )
+        houses = await self.search_houses(street.id, address.house, city_id)
+        house = _one_match(houses, address.house)
         if isinstance(house, AddressResult):
+            if houses and not exact_matches(houses, address.house):
+                return await self._resolve_inputs(
+                    street.id, address.house, houses, house, city_id
+                )
             return house, None
 
         return await self.get_address_group(street.id, house.id, city_id)
+
+    async def _resolve_inputs(
+        self,
+        street_id: int,
+        house: str,
+        houses: list[YasnoAddressItem],
+        result: AddressResult,
+        city_id: int | None,
+    ) -> tuple[AddressResult, str | None]:
+        """
+        Find the group of a house that Yasno lists only as its inputs, «1 ввод 1».
+
+        A list that is not cut holds the inputs of the house already. A cut list
+        asks for them again. All inputs in one group give that group. Inputs in
+        different groups give Not found: the stored house does not tell its input,
+        so the user must select it. Without inputs, the result of the house stays.
+        """
+        if len(houses) >= YASNO_ADDRESS_MATCHES_CAP:
+            found = await self.search_houses(
+                street_id, f"{house} {_INPUT_WORD}", city_id
+            )
+            # A cut list of inputs can miss one input and its group
+            if found is None or len(found) >= YASNO_ADDRESS_MATCHES_CAP:
+                return AddressResult.UNKNOWN, None
+            houses = found
+        inputs = _inputs_of(houses, house)
+        if not inputs:
+            return result, None
+        answers = await asyncio.gather(
+            *(self.get_address_group(street_id, _.id, city_id) for _ in inputs)
+        )
+        groups = {group for answer, group in answers if answer is AddressResult.FOUND}
+        # Two groups are sure, also while another input gives no sure answer
+        if len(groups) > 1:
+            return AddressResult.NOT_FOUND, None
+        if groups and all(answer is AddressResult.FOUND for answer, _ in answers):
+            return AddressResult.FOUND, groups.pop()
+        return AddressResult.UNKNOWN, None
