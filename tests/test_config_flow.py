@@ -173,6 +173,24 @@ class TestStaleConfirmRouting:
             == "https://www.dtek-krem.com.ua/ua/shutdowns"
         )
 
+    async def test_group_step_links_the_page_of_its_region(self, hass, aioclient_mock):
+        """A region outside Kyiv links the site of its own company, not DTEK."""
+        aioclient_mock.get(
+            DTEK_PROVIDER_URLS["chernivtsi"][0],
+            json=_dtek_feed(fresh=True, fact_groups=("1.1",)),
+        )
+
+        result = await _start_flow(hass, aioclient_mock)
+        result = await _configure(
+            hass, result, {CONF_PROVIDER: "dtekjsonprovider_chernivtsi"}
+        )
+
+        assert result["step_id"] == "group"
+        assert (
+            result["description_placeholders"]["url"]
+            == "https://oblenergo.cv.ua/shutdowns/"
+        )
+
     async def test_unavailable_data_aborts(self, hass, aioclient_mock):
         """With no source that answered, the flow aborts as unavailable."""
         aioclient_mock.get(KYIV_REGION_URL, exc=ClientError())

@@ -192,3 +192,31 @@ DTEK_PROVIDER_URLS: dict[str, list[str]] = {
         "https://raw.githubusercontent.com/oldevnet/eos_ua/main/data/Chernivtsioblenerho.json",
     ],
 }
+
+# The page of each DTEK JSON region where a user finds the group, for the text under
+# the group field. It is the site of the distribution company of the region. The
+# Chernihiv page shows the outages but no search of the group: the site has none.
+DTEK_GROUP_PAGE_URLS: Final[dict[str, str]] = {
+    "kyiv_region": "https://www.dtek-krem.com.ua/ua/shutdowns",
+    "kyiv": "https://www.dtek-kem.com.ua/ua/shutdowns",
+    "dnipro": "https://www.dtek-dnem.com.ua/ua/shutdowns",
+    "odesa": "https://www.dtek-oem.com.ua/ua/shutdowns",
+    "khmelnytskyi": "https://hoe.com.ua/shutdown/new",
+    "ivano_frankivsk": "https://svitlo.oe.if.ua/",
+    "uzhhorod": "https://zakarpat.energy/customers/break-in-electricity-supply/schedule/",
+    "lviv": "https://poweron.loe.lviv.ua/",
+    "ternopil": "https://poweron.toe.com.ua/",
+    "chernihiv": "https://chernihivoblenergo.com.ua/power_outages",
+    "zaporizhzhia": "https://www.zoe.com.ua/outage/",
+    "vinnytsia": "https://voe.com.ua/informatsiya-pro-cherhy-hrafika-pohodynnykh-vidklyuchen-hpv-1",
+    "zhytomyr": "https://ztoe.com.ua/unhooking-search.php",
+    "poltava": "https://www.poe.pl.ua/",
+    "rivne": "https://www.roe.vsei.ua/disconnections/",
+    "kharkiv": "https://oblenergo.kharkiv.ua/uk/gaoinfo",
+    "cherkasy": "https://www.cherkasyoblenergo.com/vidkliuchennia?lang=uk",
+    "kropyvnytskyi": "http://kiroe.com.ua/electricity-blackout",
+    "lutsk": "https://energy.volyn.ua/spozhyvacham/perervy-u-elektropostachanni/hrafik-vidkliuchen/",
+    "sumy": "https://www.soe.com.ua/consumers/shutdowns",
+    "mykolaiv": "https://off.energy.mk.ua/",
+    "chernivtsi": "https://oblenergo.cv.ua/shutdowns/",
+}
