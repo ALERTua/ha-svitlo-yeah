@@ -653,7 +653,9 @@ async def test_resolve_address_with_a_cut_list_and_no_exact_match_is_unknown(
 
     assert result == (AddressResult.UNKNOWN, None)
     asked = [path for path, _ in _requests(aioclient_mock)]
-    assert asked == DNIPRO_ORDER[: DNIPRO_ORDER.index(level) + 1]
+    # A cut list of houses also asks for the inputs of the house, which it can hide
+    again = ["houses"] if level == "houses" else []
+    assert asked == DNIPRO_ORDER[: DNIPRO_ORDER.index(level) + 1] + again
 
 
 @pytest.mark.parametrize("level", ["cities", "streets", "houses"])
@@ -723,6 +725,187 @@ async def test_resolve_address_skips_the_city_of_an_address_without_one(
     requests = _requests(aioclient_mock)
     assert [path for path, _ in requests] == ["streets", "houses", "group"]
     assert all("cityId" not in query for _, query in requests)
+
+
+def _group_endpoint(mock, replies: dict[int, dict]) -> None:
+    """Serve the group of each house by its id; another house gets EntryNotFound."""
+
+    async def side_effect(method, url, _data):
+        reply = replies.get(
+            int(url.query["houseId"]), {"status": 404, "json": ENTRY_NOT_FOUND}
+        )
+        return AiohttpClientMockResponse(method, url, **reply)
+
+    mock.get(_url("group"), side_effect=side_effect)
+
+
+def _group(group: int, subgroup: int = 1) -> dict:
+    return {"json": {"group": group, "subgroup": subgroup}}
+
+
+# A house of Дніпро that Yasno lists only as its two inputs, as on 15.12.2026
+INPUT_1 = {"id": 501, "value": "1 ввод 1"}
+INPUT_2 = {"id": 502, "value": "1 ввод 2"}
+# The inputs of other houses: the query «1» finds them too
+OTHER_INPUTS = [
+    {"id": 511, "value": "1/\N{CYRILLIC CAPITAL LETTER KA}1 ввод 1"},
+    {"id": 512, "value": "11 ввод 1"},
+    {"id": 513, "value": "71 ввод 2"},
+]
+
+
+class TestResolveHouseInputs:
+    """A stored house that Yasno now lists only as its inputs, «1 ввод 1»."""
+
+    def _serve(self, mock, houses: list[dict], groups: dict[int, dict]) -> None:
+        chain = {k: v for k, v in DNIPRO_CHAIN.items() if k not in {"houses", "group"}}
+        _serve(mock, chain)
+        _houses_endpoint(mock, lambda _query: {"json": houses})
+        _group_endpoint(mock, groups)
+
+    async def test_inputs_in_one_group_give_that_group(self, dnipro, aioclient_mock):
+        """Each input has the same group, so the house has that group."""
+        houses = [INPUT_1, INPUT_2, *OTHER_INPUTS]
+        self._serve(aioclient_mock, houses, {501: _group(3), 502: _group(3)})
+
+        assert await dnipro.resolve_address(DNIPRO_ADDRESS) == (
+            AddressResult.FOUND,
+            "3.1",
+        )
+
+    async def test_inputs_in_two_groups_are_not_found(self, dnipro, aioclient_mock):
+        """
+        The stored house does not tell its input, so the user must select it.
+
+        The groups of the inputs of other houses do not count.
+        """
+        houses = [INPUT_1, INPUT_2, *OTHER_INPUTS]
+        groups = {501: _group(15), 502: _group(2), 511: _group(9), 512: _group(9)}
+        self._serve(aioclient_mock, houses, groups)
+
+        assert await dnipro.resolve_address(DNIPRO_ADDRESS) == (
+            AddressResult.NOT_FOUND,
+            None,
+        )
+        asked = sorted(
+            q["houseId"] for p, q in _requests(aioclient_mock) if p == "group"
+        )
+        assert asked == ["501", "502"]
+
+    async def test_two_groups_are_sure_while_an_input_gives_no_answer(
+        self, dnipro, aioclient_mock
+    ):
+        """Two inputs in two groups need a choice, whatever a third input says."""
+        houses = [INPUT_1, INPUT_2, {"id": 503, "value": "1 ввод 3"}]
+        groups = {501: _group(15), 502: _group(2), 503: {"status": 500}}
+        self._serve(aioclient_mock, houses, groups)
+
+        result = await dnipro.resolve_address(DNIPRO_ADDRESS)
+
+        assert result == (AddressResult.NOT_FOUND, None)
+
+    @pytest.mark.parametrize(
+        "reply",
+        [
+            pytest.param({"status": 500}, id="no_sure_answer"),
+            pytest.param({"status": 404, "json": ENTRY_NOT_FOUND}, id="not_found"),
+        ],
+    )
+    async def test_one_group_and_an_input_without_a_group_is_unknown(
+        self, dnipro, aioclient_mock, reply
+    ):
+        """The input without a group can be in another group."""
+        self._serve(aioclient_mock, [INPUT_1, INPUT_2], {501: _group(3), 502: reply})
+
+        result = await dnipro.resolve_address(DNIPRO_ADDRESS)
+
+        assert result == (AddressResult.UNKNOWN, None)
+
+    async def test_a_short_list_without_inputs_is_not_found(
+        self, dnipro, aioclient_mock
+    ):
+        """Only the inputs of other houses: the stored house is gone, and no group."""
+        self._serve(aioclient_mock, OTHER_INPUTS, {})
+
+        result = await dnipro.resolve_address(DNIPRO_ADDRESS)
+
+        assert result == (AddressResult.NOT_FOUND, None)
+        assert "group" not in [path for path, _ in _requests(aioclient_mock)]
+
+    async def test_a_cut_list_asks_for_the_inputs(self, dnipro, aioclient_mock):
+        """The cut list of «1» can hide the inputs, so the query «1 ввод» finds them."""
+        cut = [{"id": 600 + n, "value": f"{n}1"} for n in range(1, 21)]
+        chain = {k: v for k, v in DNIPRO_CHAIN.items() if k not in {"houses", "group"}}
+        _serve(aioclient_mock, chain)
+        _houses_endpoint(
+            aioclient_mock,
+            lambda query: {"json": [INPUT_1, INPUT_2] if "ввод" in query else cut},
+        )
+        _group_endpoint(aioclient_mock, {501: _group(4), 502: _group(4)})
+
+        result = await dnipro.resolve_address(DNIPRO_ADDRESS)
+
+        assert result == (AddressResult.FOUND, "4.1")
+        houses = [q["query"] for p, q in _requests(aioclient_mock) if p == "houses"]
+        assert houses == ["1", "1 ввод"]
+
+    @pytest.mark.parametrize(
+        "inputs_reply",
+        [
+            pytest.param(
+                {"json": [INPUT_1, *_others(YASNO_ADDRESS_MATCHES_CAP - 1)]},
+                id="cut_inputs",
+            ),
+            pytest.param({"status": 500}, id="no_sure_answer"),
+        ],
+    )
+    async def test_a_cut_list_without_a_sure_list_of_inputs_is_unknown(
+        self, dnipro, aioclient_mock, inputs_reply
+    ):
+        """A cut list of inputs can miss an input, and its group."""
+        cut = {"json": _others(YASNO_ADDRESS_MATCHES_CAP)}
+        chain = {k: v for k, v in DNIPRO_CHAIN.items() if k not in {"houses", "group"}}
+        _serve(aioclient_mock, chain)
+        _houses_endpoint(
+            aioclient_mock, lambda query: inputs_reply if "ввод" in query else cut
+        )
+
+        result = await dnipro.resolve_address(DNIPRO_ADDRESS)
+
+        assert result == (AddressResult.UNKNOWN, None)
+        assert "group" not in [path for path, _ in _requests(aioclient_mock)]
+
+    async def test_a_cut_list_without_inputs_stays_unknown(
+        self, dnipro, aioclient_mock
+    ):
+        """No inputs say nothing about the house that the cut list can hide."""
+        cut = {"json": _others(YASNO_ADDRESS_MATCHES_CAP)}
+        chain = {k: v for k, v in DNIPRO_CHAIN.items() if k not in {"houses", "group"}}
+        _serve(aioclient_mock, chain)
+        _houses_endpoint(
+            aioclient_mock,
+            lambda query: {"json": OTHER_INPUTS} if "ввод" in query else cut,
+        )
+
+        result = await dnipro.resolve_address(DNIPRO_ADDRESS)
+
+        assert result == (AddressResult.UNKNOWN, None)
+
+    @pytest.mark.parametrize(
+        "value",
+        [
+            pytest.param("1  ВВОД  2", id="case_and_spaces"),
+            pytest.param(" 1 ввод 2 ", id="spaces_around"),
+        ],
+    )
+    async def test_an_input_matches_as_names_do(self, dnipro, aioclient_mock, value):
+        """An input matches by the normal form of its house, as each name does."""
+        houses = [INPUT_1, {"id": 502, "value": value}]
+        self._serve(aioclient_mock, houses, {501: _group(15), 502: _group(2)})
+
+        result = await dnipro.resolve_address(DNIPRO_ADDRESS)
+
+        assert result == (AddressResult.NOT_FOUND, None)
 
 
 class TestAllHouses:

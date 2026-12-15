@@ -23,10 +23,16 @@ ADDRESSES = [
     pytest.param(
         3,
         301,
-        YasnoAddress(street="вул. Грушевського Михайла", house="1", city="м. Дніпро"),
+        YasnoAddress(
+            street="просп. Дмитра Яворницького", house="100", city="м. Дніпро"
+        ),
         id="dnipro_with_a_city",
     ),
 ]
+# A public building of Дніпро that Yasno lists only as its inputs, «1 ввод 1»
+DNIPRO_HOUSE_WITH_INPUTS = YasnoAddress(
+    street="вул. Грушевського Михайла", house="1", city="м. Дніпро"
+)
 
 
 @pytest.fixture
@@ -106,3 +112,17 @@ async def test_house_that_the_street_lacks_is_not_found():
 
     assert result is AddressResult.NOT_FOUND
     assert group is None
+
+
+@pytest.mark.usefixtures("real_session")
+async def test_house_with_inputs_gives_a_sure_answer():
+    """
+    A stored house that Yasno lists as its inputs gives a group or Not found.
+
+    Unknown would repeat the check each hour, and it would never find a new group.
+    """
+    api = YasnoApi(MagicMock(), region_id=3, provider_id=301)
+
+    result, _ = await api.resolve_address(DNIPRO_HOUSE_WITH_INPUTS)
+
+    assert result is not AddressResult.UNKNOWN

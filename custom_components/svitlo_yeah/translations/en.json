@@ -221,7 +221,7 @@
     },
     "address_not_found": {
       "title": "Yasno does not find the address of {entry}",
-      "description": "Yasno does not know the address of the entry «{entry}» any more. The integration keeps the schedule of the group {group}. Look for the address on the Yasno site: {url}. To give the entry the address as Yasno writes it now, go to Settings > Devices & services > {integration}, open the menu of this entry, select Reconfigure, and then select By address.\n\nThis message disappears when Yasno finds the address again."
+      "description": "Yasno does not know the address of the entry «{entry}» any more. The integration keeps the schedule of the group {group}. Look for the address on the Yasno site: {url}. Yasno can list a house as several inputs, for example «1 ввод 1» and «1 ввод 2», each with its own group. Then select the input of your home. To give the entry the address as Yasno writes it now, go to Settings > Devices & services > {integration}, open the menu of this entry, select Reconfigure, and then select By address.\n\nThis message disappears when Yasno finds the address again."
     },
     "provider_removed": {
       "title": "Version 0.11.0 removed the source of {entry}",
@@ -239,7 +239,7 @@
       "message": "Yasno gives the group {group} for the address, but its schedule does not list that group yet. The entry keeps its group."
     },
     "address_not_found": {
-      "message": "Yasno does not find the address of this entry. The entry keeps its group."
+      "message": "Yasno does not find the address of this entry. The entry keeps its group. If Yasno lists the house as several inputs, for example «1 ввод 1», Reconfigure the entry and select your input."
     },
     "unknown_provider_type": {
       "message": "This entry has the unknown provider type «{provider_type}». Delete the entry and add it again."
