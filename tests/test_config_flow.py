@@ -272,7 +272,7 @@ class TestStaleConfirmRouting:
         assert result["description_placeholders"] == {"updated": "19.02.2026 15:04"}
 
     async def test_stale_confirm_without_an_update_time(self, hass, aioclient_mock):
-        """The warning has a dash when the source gives no time."""
+        """The warning has its own text when the source gives no time."""
         feed = _dtek_feed(fresh=False, preset_groups=KYIV_GROUPS)
         feed["fact"]["update"] = None
         aioclient_mock.get(KYIV_REGION_URL, json=feed)
@@ -280,8 +280,16 @@ class TestStaleConfirmRouting:
         result = await _start_flow(hass, aioclient_mock)
         result = await _configure(hass, result, {CONF_PROVIDER: KYIV_REGION_KEY})
 
-        assert result["step_id"] == "stale_confirm"
-        assert result["description_placeholders"] == {"updated": "—"}
+        assert result["step_id"] == "stale_confirm_undated"
+
+        result = await _configure(hass, result, {"acknowledge": False})
+
+        assert result["step_id"] == "stale_confirm_undated"
+        assert result["errors"] == {"acknowledge": "acknowledge_required"}
+
+        result = await _configure(hass, result, {"acknowledge": True})
+
+        assert result["step_id"] == "group"
 
 
 class TestSetupWithRealProviderApis:

@@ -771,7 +771,7 @@ class IntegrationConfigFlow(ConfigFlow, domain=DOMAIN):
                     self._stale_updated = (
                         updated.astimezone(TZ_UA).strftime("%d.%m.%Y %H:%M")
                         if updated
-                        else "—"
+                        else ""
                     )
                     # noinspection PyTypeChecker
                     return await self.async_step_stale_confirm()
@@ -880,8 +880,13 @@ class IntegrationConfigFlow(ConfigFlow, domain=DOMAIN):
 
         # noinspection PyTypeChecker
         return self.async_show_form(
-            step_id="stale_confirm",
+            # Each step has its own text in the language of the user
+            step_id=(
+                "stale_confirm" if self._stale_updated else "stale_confirm_undated"
+            ),
             data_schema=data_schema,
             errors=errors,
             description_placeholders={"updated": self._stale_updated},
         )
+
+    async_step_stale_confirm_undated = async_step_stale_confirm
