@@ -174,6 +174,7 @@ class DtekAPIJson(DtekAPIBase):
         Fresh data goes into self.data. The freshest stale data goes there only with
         allow_stale_data, else self.data keeps the last fresh copy of this run.
         """
+        undated_answer: dict | None = None
         stale_answer: dict | None = None
         stale_update_dt: datetime | None = None
 
@@ -191,12 +192,17 @@ class DtekAPIJson(DtekAPIBase):
                     # A schedule of another shape is no answer of this source
                     LOGGER.debug("Data from %s has another shape", url)
                     continue
+                candidate_dt = _parse_update_dt(fact.get("update"))
                 if _is_data_sufficiently_fresh(fact):
+                    if candidate_dt is None:
+                        # Another source can still give a schedule with a time
+                        undated_answer = undated_answer or json_data
+                        LOGGER.debug("Fresh data from %s has no update time", url)
+                        continue
                     self._adopt(json_data)
                     LOGGER.debug("Successfully fetched fresh data from %s", url)
                     return FetchResult.FRESH
 
-                candidate_dt = _parse_update_dt(fact.get("update"))
                 # An answer without a time counts only until one with a time comes
                 if stale_answer is None or (
                     candidate_dt is not None
@@ -205,14 +211,18 @@ class DtekAPIJson(DtekAPIBase):
                     stale_answer = json_data
                     stale_update_dt = candidate_dt
                 LOGGER.debug(
-                    "Data from %s is stale (>%d days), trying next source",
+                    "Data from %s is stale (updated %s), trying next source",
                     url,
-                    DTEK_FRESH_DATA_DAYS,
+                    candidate_dt,
                 )
 
             except Exception as e:  # noqa: BLE001
                 LOGGER.debug("Failed to fetch from %s: %s", url, e)
                 continue
+
+        if undated_answer is not None:
+            self._adopt(undated_answer)
+            return FetchResult.FRESH
 
         if stale_answer is None:
             LOGGER.debug("All JSON sources failed or were unreachable")

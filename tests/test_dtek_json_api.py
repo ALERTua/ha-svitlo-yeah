@@ -306,6 +306,32 @@ class TestJsonDtekAPIWithoutUpdateTime:
         assert api.attention == DTEK_ATTENTION_TEXT
 
     @pytest.mark.parametrize("dated_first", [True, False])
+    async def test_a_fresh_answer_with_a_time_wins(self, api, dated_first):
+        """A source that gives the time comes before one that does not."""
+        dated = _payload(datetime.now(UTC))
+        undated = self._undated(kyiv_midnight())
+        answers = [make_response(dated), make_response(undated)]
+        set_session_responses(api, answers if dated_first else answers[::-1])
+
+        assert await api.fetch_data() is FetchResult.FRESH
+
+        assert api.data == dated["fact"]
+
+    @pytest.mark.parametrize("dated_first", [True, False])
+    async def test_a_fresh_answer_without_a_time_wins_over_a_stale_one(
+        self, api, dated_first
+    ):
+        """The schedule of today comes before an old one with a time."""
+        stale = _payload(datetime.now(UTC) - timedelta(days=10))
+        undated = self._undated(kyiv_midnight())
+        answers = [make_response(stale), make_response(undated)]
+        set_session_responses(api, answers if dated_first else answers[::-1])
+
+        assert await api.fetch_data() is FetchResult.FRESH
+
+        assert api.data == undated["fact"]
+
+    @pytest.mark.parametrize("dated_first", [True, False])
     async def test_a_stale_answer_with_a_time_wins(self, api, dated_first):
         """With consent, a known age wins over an unknown age, in any order."""
         dated = _payload(datetime.now(UTC) - timedelta(days=10))
