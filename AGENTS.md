@@ -184,7 +184,8 @@ Per-day schedules are a map of hour-index → status string (parsed in
 - `"yes"` — no outage (ends any open outage).
 - `"no"` — full-hour outage (continues an existing outage).
 - `"second"` — outage in the **second** half hour (`hh:30`–`hh+1:00`); typically the
-  **start** of a range.
+  **start** of a range. It ends an open outage at `hh:00`, because the first half hour
+  has power.
 - `"first"` — outage in the **first** half hour (`hh:00`–`hh:30`); typically the
   **end** of a range, and always closes at `hh:30`.
 - Maybe/possible-outage variants also exist: `"maybe"`, `"msecond"`, `"mfirst"`

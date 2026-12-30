@@ -465,8 +465,10 @@ class TestDtekAPIBaseParseGroupHours:
                     "24": "mfirst",
                 },
                 [
-                    (dt.time(9, 30), dt.time(12, 00)),
-                    (dt.time(19, 0), dt.time(23, 30)),
+                    (dt.time(9, 30), dt.time(11, 0)),
+                    (dt.time(11, 30), dt.time(12, 0)),
+                    (dt.time(19, 0), dt.time(19, 30)),
+                    (dt.time(20, 0), dt.time(23, 30)),
                 ],
             ),
         ],
@@ -475,6 +477,64 @@ class TestDtekAPIBaseParseGroupHours:
         """Test parsing various group hour patterns."""
         result = _parse_group_hours(group_hours)
         assert result == expected
+
+
+class TestDtekAPIBaseHalfHourWithPower:
+    """Half an hour with power between two outages splits them."""
+
+    @pytest.mark.parametrize("prefix", ["", "m"], ids=["definite", "possible"])
+    @pytest.mark.parametrize(
+        ("hours", "expected"),
+        [
+            (
+                ("first", "no"),
+                [
+                    (dt.time(9, 0), dt.time(9, 30)),
+                    (dt.time(10, 0), dt.time(11, 0)),
+                ],
+            ),
+            (
+                ("no", "second"),
+                [
+                    (dt.time(9, 0), dt.time(10, 0)),
+                    (dt.time(10, 30), dt.time(11, 0)),
+                ],
+            ),
+            (
+                ("first", "first"),
+                [
+                    (dt.time(9, 0), dt.time(9, 30)),
+                    (dt.time(10, 0), dt.time(10, 30)),
+                ],
+            ),
+            (
+                ("second", "second"),
+                [
+                    (dt.time(9, 30), dt.time(10, 0)),
+                    (dt.time(10, 30), dt.time(11, 0)),
+                ],
+            ),
+            (("second", "first"), [(dt.time(9, 30), dt.time(10, 30))]),
+        ],
+        ids=lambda value: "-".join(value) if isinstance(value, tuple) else "",
+    )
+    def test_two_hours(self, hours, expected, prefix):
+        """Test each pair of hours around a half hour with power."""
+        statuses = [
+            f"{prefix}{status}" if status != "no" else ("maybe" if prefix else "no")
+            for status in hours
+        ]
+        assert _parse_group_hours({"10": statuses[0], "11": statuses[1]}) == expected
+
+    def test_a_day_of_the_feed(self):
+        """Group 4.2 of Kyiv Oblast on 2026-12-30 has power from 03:30 to 04:00."""
+        group_hours = {str(hour): "no" for hour in range(1, 25)}
+        group_hours |= {"4": "first", "16": "first", "17": "yes"}
+        assert _parse_group_hours(group_hours) == [
+            (dt.time(0, 0), dt.time(3, 30)),
+            (dt.time(4, 0), dt.time(15, 30)),
+            (dt.time(17, 0), dt.time(23, 59, 59)),
+        ]
 
 
 class TestDtekAPIBaseParsePresetGroupHours:
@@ -608,9 +668,12 @@ class TestDtekAPIBaseParsePresetGroupHours:
                     "24": "yes",
                 },
                 [
-                    (dt.time(1, 30), dt.time(8, 0)),
-                    (dt.time(9, 0), dt.time(16, 30)),
-                    (dt.time(17, 30), dt.time(23, 0)),
+                    (dt.time(1, 30), dt.time(7, 0)),
+                    (dt.time(7, 30), dt.time(8, 0)),
+                    (dt.time(9, 0), dt.time(9, 30)),
+                    (dt.time(10, 0), dt.time(16, 30)),
+                    (dt.time(17, 30), dt.time(22, 0)),
+                    (dt.time(22, 30), dt.time(23, 0)),
                 ],
             ),
         ],
@@ -969,10 +1032,10 @@ class TestDtekAPIBaseEventMerging:
 class TestDtekAPIBaseUnusualDays:
     """The parser keeps going through a status or a day that it does not expect."""
 
-    def test_second_half_after_an_unknown_status_starts_at_the_full_hour(self):
-        """A «second» after an unknown status opens the outage at the full hour."""
+    def test_second_half_after_an_unknown_status_starts_at_the_half_hour(self):
+        """A «second» after an unknown status still means the second half hour."""
         assert _parse_group_hours({"13": "?", "14": "second"}) == [
-            (dt.time(13, 0), dt.time(14, 0))
+            (dt.time(13, 30), dt.time(14, 0))
         ]
 
     def test_day_without_the_group_has_no_events(self, api, sample_data):
