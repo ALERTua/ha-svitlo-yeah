@@ -41,6 +41,25 @@ def _parse_update_dt(update_dt: str | None) -> datetime | None:
     return None
 
 
+def _fill_missing_update(json_data: dict) -> None:
+    """
+    Give the fact schedule the time of the feed when it has no time of its own.
+
+    During emergency outages the DTEK feeds publish ``fact.update: null``, but still
+    a schedule for the day. ``lastUpdated`` is the time of the last run of the feed.
+    """
+    fact = json_data["fact"]
+    last_updated = json_data.get("lastUpdated")
+    if fact.get("update") or not isinstance(last_updated, str):
+        return
+    try:
+        moment = datetime.fromisoformat(last_updated)
+    except ValueError:
+        return
+    if moment.tzinfo is not None:
+        fact["update"] = moment.astimezone(TZ_UA).strftime(_UPDATE_DATE_FORMATS[0])
+
+
 def _is_hours(hours: object) -> bool:
     """Return whether a value maps the hours of a day to status strings."""
     return isinstance(hours, dict) and all(isinstance(_, str) for _ in hours.values())
@@ -146,6 +165,7 @@ class DtekAPIJson(DtekAPIBase):
                     # A schedule of another shape is no answer of this source
                     LOGGER.debug("Data from %s has another shape", url)
                     continue
+                _fill_missing_update(json_data)
                 if _is_data_sufficiently_fresh(fact):
                     self._adopt(json_data)
                     LOGGER.debug("Successfully fetched fresh data from %s", url)

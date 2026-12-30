@@ -10,6 +10,7 @@ import pytest
 from custom_components.svitlo_yeah.api.dtek.json import (
     DtekAPIJson,
     FetchResult,
+    _fill_missing_update,
     _is_data_sufficiently_fresh,
     _parse_update_dt,
 )
@@ -192,6 +193,58 @@ class TestJsonDtekAPIStaleData:
             result = await api.fetch_data(allow_stale_data=allow)
             assert result is FetchResult.UNAVAILABLE
             assert api.data is None
+
+
+class TestJsonDtekAPIMissingUpdate:
+    """Test a feed that gives `fact.update: null` during emergency outages."""
+
+    @staticmethod
+    def _emergency_payload(last_updated: datetime) -> dict:
+        payload = _payload(last_updated)
+        payload["fact"]["update"] = None
+        return payload | {
+            "lastUpdated": last_updated.strftime("%Y-%m-%dT%H:%M:%S.000Z"),
+            "attention": {"text": DTEK_ATTENTION_TEXT},
+        }
+
+    async def test_the_time_of_the_feed_makes_the_schedule_fresh(self, api):
+        """The schedule, its update time and the warning come from such an answer."""
+        now = datetime.now(UTC).replace(second=0, microsecond=0)
+        payload = self._emergency_payload(now)
+        set_session_responses(api, [make_response(payload)])
+
+        assert await api.fetch_data() is FetchResult.FRESH
+
+        assert api.data["data"] == payload["fact"]["data"]
+        assert api.get_updated_on() == now
+        assert api.attention == DTEK_ATTENTION_TEXT
+
+    async def test_an_old_feed_stays_stale(self, api):
+        """A feed that stopped long ago does not become fresh."""
+        payload = self._emergency_payload(datetime.now(UTC) - timedelta(days=1000))
+        set_session_responses(api, [make_response(payload) for _ in TEST_URLS])
+
+        assert await api.fetch_data() is FetchResult.STALE
+        assert api.data is None
+
+    @pytest.mark.parametrize(
+        ("update", "last_updated", "expected"),
+        [
+            (None, "2026-12-30T06:55:47.734Z", "30.12.2026 08:55"),
+            (None, "2026-07-01T06:55:47+00:00", "01.07.2026 09:55"),
+            ("29.12.2026 10:02", "2026-12-30T06:55:47.734Z", "29.12.2026 10:02"),
+            (None, "2026-12-30T06:55:47", None),
+            (None, "not a time", None),
+            (None, 5, None),
+            (None, None, None),
+        ],
+        ids=["winter", "summer", "own-time", "no-zone", "no-time", "no-text", "null"],
+    )
+    def test_fill_missing_update(self, update, last_updated, expected):
+        """Only a missing time takes the time of the feed, as a time in Kyiv."""
+        payload = {"lastUpdated": last_updated, "fact": {"update": update}}
+        _fill_missing_update(payload)
+        assert payload["fact"]["update"] == expected
 
 
 class TestJsonDtekAPIAttention:
