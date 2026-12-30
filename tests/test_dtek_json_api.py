@@ -13,7 +13,14 @@ from custom_components.svitlo_yeah.api.dtek.json import (
     _is_data_sufficiently_fresh,
     _parse_update_dt,
 )
-from tests.helpers import DTEK_ATTENTION_TEXT, make_response, set_session_responses
+from custom_components.svitlo_yeah.const import TZ_UA
+from tests.helpers import (
+    DTEK_ATTENTION_TEXT,
+    fact_with_an_outage_today,
+    kyiv_midnight,
+    make_response,
+    set_session_responses,
+)
 
 TEST_GROUP = "1.1"
 TEST_URLS = ["https://example.com/data1.json", "https://example.com/data2.json"]
@@ -192,6 +199,193 @@ class TestJsonDtekAPIStaleData:
             result = await api.fetch_data(allow_stale_data=allow)
             assert result is FetchResult.UNAVAILABLE
             assert api.data is None
+
+
+class TestJsonDtekAPIWithoutUpdateTime:
+    """Test a source that gives a schedule, but not the time of its last update."""
+
+    @staticmethod
+    def _undated(day: datetime) -> dict:
+        """Build an answer without the update time, with the schedule of one day."""
+        fact = fact_with_an_outage_today(datetime.now(UTC))
+        fact["data"] = {str(int(day.timestamp())): {"GPV1.1": {"10": "no"}}}
+        fact["update"] = None
+        return {"fact": fact, "preset": {}}
+
+    @pytest.mark.parametrize(
+        "update", [None, "", "soon"], ids=["null", "empty", "text"]
+    )
+    async def test_the_schedule_of_today_is_fresh(self, api, update):
+        """The schedule comes through, and its update time stays unknown."""
+        payload = self._undated(kyiv_midnight())
+        payload["fact"]["update"] = update
+        set_session_responses(api, [make_response(payload)])
+
+        assert await api.fetch_data() is FetchResult.FRESH
+
+        assert api.data == payload["fact"]
+        assert api.get_updated_on() is None
+
+    @pytest.mark.parametrize(
+        ("days", "result"),
+        [(-1, FetchResult.STALE), (0, FetchResult.FRESH), (1, FetchResult.FRESH)],
+        ids=["yesterday", "today", "tomorrow"],
+    )
+    async def test_the_last_day_decides(self, api, freezer, days, result):
+        """The current day is the day in Kyiv, also while UTC has the day before."""
+        freezer.move_to("2026-12-29 22:30:00")
+        payload = self._undated(kyiv_midnight() + timedelta(days=days))
+        set_session_responses(api, [make_response(payload), make_response(payload)])
+
+        assert await api.fetch_data() is result
+
+    async def test_a_past_day_beside_today_is_fresh(self, api):
+        """Some feeds also keep the past days."""
+        payload = self._undated(kyiv_midnight())
+        past = self._undated(kyiv_midnight() - timedelta(days=1))
+        payload["fact"]["data"] |= past["fact"]["data"]
+        set_session_responses(api, [make_response(payload)])
+
+        assert await api.fetch_data() is FetchResult.FRESH
+
+    @pytest.mark.parametrize("dated", [False, True], ids=["undated", "dated"])
+    async def test_only_an_answer_with_a_time_removes_tomorrow(self, api, dated):
+        """Without a time, the lack of tomorrow does not cancel its outages."""
+        # The day of the last answer is the UTC midnight, as in one of the feeds
+        tomorrow = kyiv_midnight() + timedelta(days=1, hours=2)
+        first = self._undated(kyiv_midnight())
+        first["fact"]["data"] |= self._undated(tomorrow)["fact"]["data"]
+        first["fact"]["update"] = datetime.now(TZ_UA).strftime("%d.%m.%Y %H:%M")
+        second = self._undated(kyiv_midnight())
+        second["fact"]["data"] = {
+            key: {"GPV1.1": {"12": "no"}} for key in second["fact"]["data"]
+        }
+        if dated:
+            second["fact"]["update"] = first["fact"]["update"]
+
+        for payload in (first, second, second):
+            set_session_responses(api, [make_response(payload)])
+            assert await api.fetch_data() is FetchResult.FRESH
+
+        events = api.get_events(kyiv_midnight(), tomorrow + timedelta(days=1))
+        today = kyiv_midnight().date()
+        starts = [(today, 11)]
+        if not dated:
+            starts.append((tomorrow.date(), 9))
+        assert [(event.start.date(), event.start.hour) for event in events] == starts
+
+    async def test_the_new_schedule_of_tomorrow_replaces_the_last_one(self, api):
+        """A day that the answer has comes from the answer, also with another key."""
+        tomorrow = kyiv_midnight() + timedelta(days=1)
+        for start in (tomorrow + timedelta(hours=2), tomorrow):
+            payload = self._undated(start)
+            set_session_responses(api, [make_response(payload)])
+            assert await api.fetch_data() is FetchResult.FRESH
+        assert api.data == payload["fact"]
+
+    async def test_no_days_are_stale(self, api):
+        """A source without outages and without a time cannot prove its age."""
+        payload = {"fact": {"data": [], "update": None}, "preset": {}}
+        set_session_responses(api, [make_response(payload), make_response(payload)])
+
+        assert await api.fetch_data() is FetchResult.STALE
+
+    async def test_an_old_schedule_gives_only_its_warning(self, api):
+        """The last fresh schedule stays, and the warning of the answer is new."""
+        fresh = _payload(datetime.now(UTC))
+        old = self._undated(kyiv_midnight() - timedelta(days=1)) | {
+            "attention": {"text": DTEK_ATTENTION_TEXT}
+        }
+        set_session_responses(api, [make_response(fresh)])
+        await api.fetch_data()
+        set_session_responses(api, [make_response(old), make_response(old)])
+
+        assert await api.fetch_data() is FetchResult.STALE
+
+        assert api.data == fresh["fact"]
+        assert api.attention == DTEK_ATTENTION_TEXT
+
+    @pytest.mark.parametrize("dated_first", [True, False])
+    async def test_a_fresh_answer_with_a_time_wins(self, api, dated_first):
+        """A source that gives the time comes before one that does not."""
+        dated = _payload(datetime.now(UTC))
+        undated = self._undated(kyiv_midnight())
+        answers = [make_response(dated), make_response(undated)]
+        set_session_responses(api, answers if dated_first else answers[::-1])
+
+        assert await api.fetch_data() is FetchResult.FRESH
+
+        assert api.data == dated["fact"]
+
+    @pytest.mark.parametrize("dated_first", [True, False])
+    async def test_a_fresh_answer_without_a_time_wins_over_a_stale_one(
+        self, api, dated_first
+    ):
+        """The schedule of today comes before an old one with a time."""
+        stale = _payload(datetime.now(UTC) - timedelta(days=10))
+        undated = self._undated(kyiv_midnight())
+        answers = [make_response(stale), make_response(undated)]
+        set_session_responses(api, answers if dated_first else answers[::-1])
+
+        assert await api.fetch_data() is FetchResult.FRESH
+
+        assert api.data == undated["fact"]
+
+    @pytest.mark.parametrize("dated_first", [True, False])
+    async def test_a_stale_answer_with_a_time_wins(self, api, dated_first):
+        """With consent, a known age wins over an unknown age, in any order."""
+        dated = _payload(datetime.now(UTC) - timedelta(days=10))
+        undated = self._undated(kyiv_midnight() - timedelta(days=1))
+        answers = [make_response(dated), make_response(undated)]
+        set_session_responses(api, answers if dated_first else answers[::-1])
+
+        assert await api.fetch_data(allow_stale_data=True) is FetchResult.STALE
+
+        assert api.data == dated["fact"]
+
+
+class TestJsonDtekAPIPreset:
+    """Test which weekly schedule stays after an answer."""
+
+    @staticmethod
+    def _preset(hours: dict, name: str) -> dict:
+        return {"data": {"GPV1.1": {"1": hours}}, "sch_names": {"GPV1.1": name}}
+
+    async def _fetch(self, api, preset: dict | None, *, dated: bool) -> None:
+        fact = fact_with_an_outage_today(datetime.now(UTC))
+        if not dated:
+            fact["update"] = None
+        set_session_responses(api, [make_response({"fact": fact, "preset": preset})])
+        assert await api.fetch_data() is FetchResult.FRESH
+
+    @pytest.mark.parametrize("without_hours", ["empty_days", "empty", "null"])
+    async def test_an_undated_answer_without_hours_keeps_the_last_one(
+        self, api, without_hours
+    ):
+        """The weekly schedule stays until the source gives a new one."""
+        last = self._preset({"10": "maybe"}, "last")
+        new = {"empty_days": self._preset({}, "new"), "empty": {}, "null": None}
+        await self._fetch(api, last, dated=True)
+        await self._fetch(api, new[without_hours], dated=False)
+        assert api.preset_data == last
+
+    @pytest.mark.parametrize(
+        ("hours", "dated"),
+        [({"11": "maybe"}, False), ({"11": "maybe"}, True), ({}, True)],
+        ids=["undated-hours", "dated-hours", "dated-without-hours"],
+    )
+    async def test_another_answer_replaces_the_last_one(self, api, hours, dated):
+        """A source with a time can also end its weekly schedule."""
+        new = self._preset(hours, "new")
+        await self._fetch(api, self._preset({"10": "maybe"}, "last"), dated=True)
+        await self._fetch(api, new, dated=dated)
+        assert api.preset_data == new
+
+    async def test_a_first_undated_answer_gives_its_names(self, api):
+        """Without a last weekly schedule, the names of the groups come through."""
+        new = self._preset({}, "new")
+        await self._fetch(api, new, dated=False)
+        assert api.preset_data == new
 
 
 class TestJsonDtekAPIAttention:

@@ -2,7 +2,7 @@
 
 import json
 import logging
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from typing import TYPE_CHECKING
 
 import aiohttp
@@ -75,6 +75,14 @@ def usable_preset(preset: object) -> dict:
     return preset
 
 
+def _has_hours(preset: dict) -> bool:
+    """Return whether a weekly preset has the hours of at least one day."""
+    groups = preset.get("data")
+    return isinstance(groups, dict) and any(
+        any(days.values()) for days in groups.values()
+    )
+
+
 def attention_text(value: object) -> str | None:
     """
     Return the text of the «Шановні клієнти!» window of the DTEK site, or None.
@@ -86,11 +94,36 @@ def attention_text(value: object) -> str | None:
     return None
 
 
+def _last_day(fact: dict) -> date | None:
+    """Return the last day in Kyiv of a fact schedule, or None without days."""
+    starts = filter(None, map(fact_day_start, fact.get("data", ())))
+    return max((start.date() for start in starts), default=None)
+
+
+def _reaches_today(fact: dict) -> bool:
+    """Return whether a fact schedule has the current day in Kyiv or a later one."""
+    last_day = _last_day(fact)
+    return last_day is not None and last_day >= datetime.now(TZ_UA).date()
+
+
+def _with_later_days(fact: dict, last: dict) -> dict:
+    """Return a fact schedule with the days of the last one that come after it."""
+    last_day = _last_day(fact)
+    if last_day is None:
+        return fact
+    later = {
+        key: groups
+        for key, groups in dict(last["data"]).items()
+        if (start := fact_day_start(key)) and start.date() > last_day
+    }
+    return fact | {"data": fact["data"] | later}
+
+
 def _is_data_sufficiently_fresh(json_data: dict) -> bool:
-    """Check if update_dt is within DTEK_FRESH_DATA_DAYS days."""
+    """Check the age of the update time, or the days when the source gives no time."""
     parsed_dt = _parse_update_dt(json_data.get("update"))
     if parsed_dt is None:
-        return False
+        return _reaches_today(json_data)
     age_days = (datetime.now(UTC) - parsed_dt).days
     return age_days <= DTEK_FRESH_DATA_DAYS
 
@@ -113,8 +146,16 @@ class DtekAPIJson(DtekAPIBase):
 
     def _adopt(self, json_data: dict) -> None:
         """Take the schedule and the DTEK warning of one answer."""
-        self.data = json_data["fact"]
-        self.preset_data = usable_preset(json_data.get("preset"))
+        fact = json_data["fact"]
+        preset = usable_preset(json_data.get("preset"))
+        if _parse_update_dt(fact.get("update")) is None:
+            # Without a time, a part that the answer lacks is no news, so it stays
+            if self.data:
+                fact = _with_later_days(fact, self.data)
+            if self.preset_data and not _has_hours(preset):
+                preset = self.preset_data
+        self.data = fact
+        self.preset_data = preset
         self._take_attention(json_data)
 
     def _take_attention(self, json_data: dict) -> None:
@@ -129,6 +170,7 @@ class DtekAPIJson(DtekAPIBase):
         Fresh data goes into self.data. The freshest stale data goes there only with
         allow_stale_data, else self.data keeps the last fresh copy of this run.
         """
+        undated_answer: dict | None = None
         stale_answer: dict | None = None
         stale_update_dt: datetime | None = None
 
@@ -146,26 +188,37 @@ class DtekAPIJson(DtekAPIBase):
                     # A schedule of another shape is no answer of this source
                     LOGGER.debug("Data from %s has another shape", url)
                     continue
+                candidate_dt = _parse_update_dt(fact.get("update"))
                 if _is_data_sufficiently_fresh(fact):
+                    if candidate_dt is None:
+                        # Another source can still give a schedule with a time
+                        undated_answer = undated_answer or json_data
+                        LOGGER.debug("Fresh data from %s has no update time", url)
+                        continue
                     self._adopt(json_data)
                     LOGGER.debug("Successfully fetched fresh data from %s", url)
                     return FetchResult.FRESH
 
-                candidate_dt = _parse_update_dt(fact.get("update"))
-                if candidate_dt is not None and (
-                    stale_update_dt is None or candidate_dt > stale_update_dt
+                # An answer without a time counts only until one with a time comes
+                if stale_answer is None or (
+                    candidate_dt is not None
+                    and (stale_update_dt is None or candidate_dt > stale_update_dt)
                 ):
                     stale_answer = json_data
                     stale_update_dt = candidate_dt
                 LOGGER.debug(
-                    "Data from %s is stale (>%d days), trying next source",
+                    "Data from %s is stale (updated %s), trying next source",
                     url,
-                    DTEK_FRESH_DATA_DAYS,
+                    candidate_dt,
                 )
 
             except Exception as e:  # noqa: BLE001
                 LOGGER.debug("Failed to fetch from %s: %s", url, e)
                 continue
+
+        if undated_answer is not None:
+            self._adopt(undated_answer)
+            return FetchResult.FRESH
 
         if stale_answer is None:
             LOGGER.debug("All JSON sources failed or were unreachable")

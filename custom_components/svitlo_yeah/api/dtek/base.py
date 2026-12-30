@@ -31,8 +31,8 @@ LOGGER = logging.getLogger(__name__)
 class FetchResult(Enum):
     """Outcome of a DTEK data fetch attempt."""
 
-    FRESH = "fresh"  # a source returned data within the freshness window
-    STALE = "stale"  # sources responded, but all data is older than allowed
+    FRESH = "fresh"  # recent update time, or without one a schedule that has today
+    STALE = "stale"  # sources responded, but all data is too old
     UNAVAILABLE = "unavailable"  # no source could be fetched/parsed at all
 
 
