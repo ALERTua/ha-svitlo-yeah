@@ -188,11 +188,14 @@ Per-day schedules are a map of hour-index → status string (parsed in
 - `"yes"` — no outage (ends any open outage).
 - `"no"` — full-hour outage (continues an existing outage).
 - `"second"` — outage in the **second** half hour (`hh:30`–`hh+1:00`); typically the
-  **start** of a range.
+  **start** of a range. The first half hour has power, so it ends an open outage at `hh:00`.
 - `"first"` — outage in the **first** half hour (`hh:00`–`hh:30`); typically the
   **end** of a range, and always closes at `hh:30`.
 - Maybe/possible-outage variants also exist: `"maybe"`, `"msecond"`, `"mfirst"`
-  (and `"?"`), handled alongside their definite counterparts.
+  (and `"?"`). They are less exact than their definite counterparts: `"msecond"` does not end
+  an open outage, and `"mfirst"` before `"no"` does not end its own. The Poltava feed gives `"msecond"`
+  for an hour whose first half has no power and whose second half is possible, because no status
+  names that pair. A literal reading would show power there.
 
 `"first"`/`"second"` appear at range boundaries; `"no"`/`"maybe"` fill the interior.
 Example: `13:"second", 14:"no", 15:"no", 16:"no", 17:"first"` → a single outage
