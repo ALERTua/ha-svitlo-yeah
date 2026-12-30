@@ -280,30 +280,40 @@ class TestJsonDtekAPIPreset:
     def _preset(hours: dict, name: str) -> dict:
         return {"data": {"GPV1.1": {"1": hours}}, "sch_names": {"GPV1.1": name}}
 
-    async def _fetch(self, api, *presets: dict | None) -> None:
-        for preset in presets:
-            payload = _payload(datetime.now(UTC)) | {"preset": preset}
-            set_session_responses(api, [make_response(payload)])
-            assert await api.fetch_data() is FetchResult.FRESH
+    async def _fetch(self, api, preset: dict | None, *, dated: bool) -> None:
+        fact = fact_with_an_outage_today(datetime.now(UTC))
+        if not dated:
+            fact["update"] = None
+        set_session_responses(api, [make_response({"fact": fact, "preset": preset})])
+        assert await api.fetch_data() is FetchResult.FRESH
 
     @pytest.mark.parametrize("without_hours", ["empty_days", "empty", "null"])
-    async def test_a_preset_without_hours_keeps_the_last_one(self, api, without_hours):
+    async def test_an_undated_answer_without_hours_keeps_the_last_one(
+        self, api, without_hours
+    ):
         """The weekly schedule stays until the source gives a new one."""
         last = self._preset({"10": "maybe"}, "last")
         new = {"empty_days": self._preset({}, "new"), "empty": {}, "null": None}
-        await self._fetch(api, last, new[without_hours])
+        await self._fetch(api, last, dated=True)
+        await self._fetch(api, new[without_hours], dated=False)
         assert api.preset_data == last
 
-    async def test_a_preset_with_hours_replaces_the_last_one(self, api):
-        """A new weekly schedule comes through."""
-        new = self._preset({"11": "maybe"}, "new")
-        await self._fetch(api, self._preset({"10": "maybe"}, "last"), new)
+    @pytest.mark.parametrize(
+        ("hours", "dated"),
+        [({"11": "maybe"}, False), ({"11": "maybe"}, True), ({}, True)],
+        ids=["undated-hours", "dated-hours", "dated-without-hours"],
+    )
+    async def test_another_answer_replaces_the_last_one(self, api, hours, dated):
+        """A source with a time can also end its weekly schedule."""
+        new = self._preset(hours, "new")
+        await self._fetch(api, self._preset({"10": "maybe"}, "last"), dated=True)
+        await self._fetch(api, new, dated=dated)
         assert api.preset_data == new
 
-    async def test_presets_without_hours_replace_each_other(self, api):
-        """A source that never gives the hours still gives its new names."""
+    async def test_a_first_undated_answer_gives_its_names(self, api):
+        """Without a last weekly schedule, the names of the groups come through."""
         new = self._preset({}, "new")
-        await self._fetch(api, self._preset({}, "last"), new)
+        await self._fetch(api, new, dated=False)
         assert api.preset_data == new
 
 
