@@ -23,9 +23,7 @@ ADDRESSES = [
     pytest.param(
         3,
         301,
-        YasnoAddress(
-            street="просп. Дмитра Яворницького", house="100", city="м. Дніпро"
-        ),
+        YasnoAddress(street="просп. Дмитра Яворницького", house="41", city="м. Дніпро"),
         id="dnipro_with_a_city",
     ),
 ]
