@@ -2,7 +2,7 @@
 
 import json
 import logging
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from typing import TYPE_CHECKING
 
 import aiohttp
@@ -94,12 +94,29 @@ def attention_text(value: object) -> str | None:
     return None
 
 
+def _last_day(fact: dict) -> date | None:
+    """Return the last day in Kyiv of a fact schedule, or None without days."""
+    starts = filter(None, map(fact_day_start, fact.get("data", ())))
+    return max((start.date() for start in starts), default=None)
+
+
 def _reaches_today(fact: dict) -> bool:
     """Return whether a fact schedule has the current day in Kyiv or a later one."""
-    today = datetime.now(TZ_UA).date()
-    # "data" is a list while the source publishes no outages
-    day_starts = map(fact_day_start, fact.get("data") or ())
-    return any(start is not None and start.date() >= today for start in day_starts)
+    last_day = _last_day(fact)
+    return last_day is not None and last_day >= datetime.now(TZ_UA).date()
+
+
+def _with_later_days(fact: dict, last: dict) -> dict:
+    """Return a fact schedule with the days of the last one that come after it."""
+    last_day = _last_day(fact)
+    if last_day is None:
+        return fact
+    later = {
+        key: groups
+        for key, groups in dict(last["data"]).items()
+        if (start := fact_day_start(key)) and start.date() > last_day
+    }
+    return fact | {"data": fact["data"] | later}
 
 
 def _is_data_sufficiently_fresh(json_data: dict) -> bool:
@@ -135,10 +152,12 @@ class DtekAPIJson(DtekAPIBase):
         """Take the schedule and the DTEK warning of one answer."""
         fact = json_data["fact"]
         preset = usable_preset(json_data.get("preset"))
-        undated = _parse_update_dt(fact.get("update")) is None
-        # Without a time, a part that the answer lacks is no news, so it stays
-        if undated and self.preset_data and not _has_hours(preset):
-            preset = self.preset_data
+        if _parse_update_dt(fact.get("update")) is None:
+            # Without a time, a part that the answer lacks is no news, so it stays
+            if self.data:
+                fact = _with_later_days(fact, self.data)
+            if self.preset_data and not _has_hours(preset):
+                preset = self.preset_data
         self.data = fact
         self.preset_data = preset
         self._take_attention(json_data)

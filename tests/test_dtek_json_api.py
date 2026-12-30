@@ -13,6 +13,7 @@ from custom_components.svitlo_yeah.api.dtek.json import (
     _is_data_sufficiently_fresh,
     _parse_update_dt,
 )
+from custom_components.svitlo_yeah.const import TZ_UA
 from tests.helpers import (
     DTEK_ATTENTION_TEXT,
     fact_with_an_outage_today,
@@ -237,6 +238,50 @@ class TestJsonDtekAPIWithoutUpdateTime:
         set_session_responses(api, [make_response(payload), make_response(payload)])
 
         assert await api.fetch_data() is result
+
+    async def test_a_past_day_beside_today_is_fresh(self, api):
+        """Some feeds also keep the past days."""
+        payload = self._undated(kyiv_midnight())
+        past = self._undated(kyiv_midnight() - timedelta(days=1))
+        payload["fact"]["data"] |= past["fact"]["data"]
+        set_session_responses(api, [make_response(payload)])
+
+        assert await api.fetch_data() is FetchResult.FRESH
+
+    @pytest.mark.parametrize("dated", [False, True], ids=["undated", "dated"])
+    async def test_only_an_answer_with_a_time_removes_tomorrow(self, api, dated):
+        """Without a time, the lack of tomorrow does not cancel its outages."""
+        # The day of the last answer is the UTC midnight, as in one of the feeds
+        tomorrow = kyiv_midnight() + timedelta(days=1, hours=2)
+        first = self._undated(kyiv_midnight())
+        first["fact"]["data"] |= self._undated(tomorrow)["fact"]["data"]
+        first["fact"]["update"] = datetime.now(TZ_UA).strftime("%d.%m.%Y %H:%M")
+        second = self._undated(kyiv_midnight())
+        second["fact"]["data"] = {
+            key: {"GPV1.1": {"12": "no"}} for key in second["fact"]["data"]
+        }
+        if dated:
+            second["fact"]["update"] = first["fact"]["update"]
+
+        for payload in (first, second, second):
+            set_session_responses(api, [make_response(payload)])
+            assert await api.fetch_data() is FetchResult.FRESH
+
+        events = api.get_events(kyiv_midnight(), tomorrow + timedelta(days=1))
+        today = kyiv_midnight().date()
+        starts = [(today, 11)]
+        if not dated:
+            starts.append((tomorrow.date(), 9))
+        assert [(event.start.date(), event.start.hour) for event in events] == starts
+
+    async def test_the_new_schedule_of_tomorrow_replaces_the_last_one(self, api):
+        """A day that the answer has comes from the answer, also with another key."""
+        tomorrow = kyiv_midnight() + timedelta(days=1)
+        for start in (tomorrow + timedelta(hours=2), tomorrow):
+            payload = self._undated(start)
+            set_session_responses(api, [make_response(payload)])
+            assert await api.fetch_data() is FetchResult.FRESH
+        assert api.data == payload["fact"]
 
     async def test_no_days_are_stale(self, api):
         """A source without outages and without a time cannot prove its age."""
