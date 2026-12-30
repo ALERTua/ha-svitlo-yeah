@@ -193,6 +193,14 @@ DTEK_PROVIDER_URLS: dict[str, list[str]] = {
     ],
 }
 
+# The DTEK source with the same groups as a Yasno provider, by the region id and the dso
+# id. CEK (dso 303) has none: the Dnipro feed has the groups of DnEM, and the same group
+# number there is another schedule.
+YASNO_DTEK_SOURCES: Final[dict[tuple[int, int], str]] = {
+    (25, 902): "kyiv",
+    (3, 301): "dnipro",
+}
+
 # The page of each DTEK JSON region where a user finds the group, for the text under
 # the group field. It is the site of the distribution company of the region. The
 # Chernihiv page shows the outages but no search of the group: the site has none.

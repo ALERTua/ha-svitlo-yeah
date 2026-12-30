@@ -174,9 +174,15 @@ class TestDtekCoordinatorGroupListed:
 @pytest.fixture(name="yasno")
 def _yasno():
     """Build a Yasno coordinator."""
-    with patch(
-        "custom_components.svitlo_yeah.api.yasno.async_get_clientsession",
-        return_value=MagicMock(),
+    with (
+        patch(
+            "custom_components.svitlo_yeah.api.yasno.async_get_clientsession",
+            return_value=MagicMock(),
+        ),
+        patch(
+            "custom_components.svitlo_yeah.api.dtek.json.async_get_clientsession",
+            return_value=MagicMock(),
+        ),
     ):
         coordinator = YasnoCoordinator(
             _hass(),
@@ -191,6 +197,7 @@ async def _update_yasno(coordinator, *, listed: bool | None):
     api = MagicMock()
     api.fetch_data = AsyncMock()
     api.is_group_listed = MagicMock(return_value=listed)
+    api.emergency_days = MagicMock(return_value=[])
     api.get_events = MagicMock(return_value=[])
     api.get_region_by_id = MagicMock(return_value=YASNO_KYIV_REGION)
     coordinator.api = api

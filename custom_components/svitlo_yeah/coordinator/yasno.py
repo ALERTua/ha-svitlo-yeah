@@ -16,6 +16,11 @@ if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry
     from homeassistant.core import HomeAssistant
 
+from custom_components.svitlo_yeah.api.common_tools import (
+    _merge_adjacent_events,
+    start_moment,
+)
+from custom_components.svitlo_yeah.api.dtek.json import DtekAPIJson, is_fact_schedule
 from custom_components.svitlo_yeah.api.yasno import (
     AddressResult,
     YasnoApi,
@@ -26,16 +31,19 @@ from custom_components.svitlo_yeah.const import (
     CONF_PROVIDER,
     CONF_REGION,
     DOMAIN,
+    DTEK_PROVIDER_URLS,
     EVENT_GROUP_CHANGED,
     ISSUE_ADDRESS_NOT_FOUND,
     TRANSLATION_KEY_EVENT_EMERGENCY_OUTAGE,
     TRANSLATION_KEY_EVENT_PLANNED_OUTAGE,
     TRANSLATION_KEY_GROUP_CHANGED_MESSAGE,
     TRANSLATION_KEY_GROUP_CHANGED_TITLE,
+    YASNO_DTEK_SOURCES,
     yasno_region_page,
 )
 from custom_components.svitlo_yeah.models import (
     ConnectivityState,
+    PlannedOutageEvent,
     PlannedOutageEventType,
     YasnoAddress,
     YasnoProvider,
@@ -54,6 +62,8 @@ ADDRESS_RETRY_INTERVAL = dt.timedelta(hours=1)
 NOT_FOUND_IN_A_ROW = 2
 # The key of the state of the check in the kept data of the source
 _ADDRESS_CHECK_KEY = "address_check"
+# The key of the DTEK schedule for the emergency days in the kept data
+_DTEK_FACT_KEY = "dtek_fact"
 # The texts of the notification about a new group, when the translations lack them
 GROUP_CHANGED_TITLE = "New Yasno group"
 GROUP_CHANGED_MESSAGE = (
@@ -150,6 +160,15 @@ class YasnoCoordinator(IntegrationCoordinator[YasnoApi, int]):
             group=self.group,
         )
 
+        # Yasno gives no hours for an emergency day. DTEK gives them for the same
+        # group, or None for a provider that no DTEK source has.
+        dtek_source = YASNO_DTEK_SOURCES.get((self.region_id, self.provider_id))
+        self._dtek_api = (
+            DtekAPIJson(hass, DTEK_PROVIDER_URLS[dtek_source], self.group)
+            if dtek_source
+            else None
+        )
+
         # The address of the entry, or None for an entry with a group only
         self._address = YasnoAddress.from_entry_data(config_entry.data)
         # The state of the check of the group of the address, or None until a poll
@@ -177,8 +196,16 @@ class YasnoCoordinator(IntegrationCoordinator[YasnoApi, int]):
         }
 
     async def _async_fetch(self) -> bool:
-        """Fetch the planned outages, and tell whether Yasno answered."""
-        return await self.api.fetch_data()
+        """
+        Fetch the planned outages, and tell whether Yasno answered.
+
+        DTEK is asked only for an emergency day. Its failure is no failure of the
+        source of the entry, and its last hours stay.
+        """
+        answered = await self.api.fetch_data()
+        if self._dtek_api and self.api.emergency_days():
+            await self._dtek_api.fetch_data()
+        return answered
 
     async def _async_use_answer(self, answer: bool) -> None:  # noqa: FBT001  # the answer of _async_fetch
         """Keep whether Yasno answered, and whether its data lists the group."""
@@ -190,6 +217,7 @@ class YasnoCoordinator(IntegrationCoordinator[YasnoApi, int]):
         Keep the planned outages, and the region that names the device.
 
         An entry with an address keeps the state of the check of its group too.
+        During emergency outages, the entry also keeps the DTEK schedule.
         """
         if self.api.planned_outage_data is None:
             return None
@@ -204,6 +232,8 @@ class YasnoCoordinator(IntegrationCoordinator[YasnoApi, int]):
                 "dsos": [{"id": dso.id, "name": dso.name} for dso in region.dsos],
             },
         }
+        if self._dtek_api and self._dtek_api.data and self.api.emergency_days():
+            output[_DTEK_FACT_KEY] = self._dtek_api.data
         if self._address_check is not None:
             output[_ADDRESS_CHECK_KEY] = self._address_check.as_dict()
         return output
@@ -219,6 +249,9 @@ class YasnoCoordinator(IntegrationCoordinator[YasnoApi, int]):
         # Kept planned outages of another shape are no kept planned outages
         if is_planned_outages(planned):
             self.api.planned_outage_data = planned
+        dtek_fact = source.get(_DTEK_FACT_KEY)
+        if self._dtek_api and is_fact_schedule(dtek_fact):
+            self._dtek_api.data = dtek_fact
         if region := source.get("region"):
             self._region = YasnoRegion.from_dict(region)
         check = AddressCheck.from_dict(source.get(_ADDRESS_CHECK_KEY))
@@ -568,10 +601,45 @@ class YasnoCoordinator(IntegrationCoordinator[YasnoApi, int]):
         start_date: dt.datetime,
         end_date: dt.datetime,
     ) -> list[CalendarEvent]:
-        """Get scheduled outage events."""
-        events = self.api.get_scheduled_events(start_date, end_date)
+        """
+        Get scheduled outage events, with the DTEK hours of the emergency days.
+
+        During emergency outages the schedule does not apply, but the power can
+        still go off by it. Thus its hours are scheduled outages, not planned ones.
+        """
+        events = [
+            *self.api.get_scheduled_events(start_date, end_date),
+            *self._emergency_day_outages(start_date, end_date),
+        ]
+        events = _merge_adjacent_events(sorted(events, key=start_moment))
         output = [self._get_scheduled_calendar_event(_, rrule=None) for _ in events]
         return [_ for _ in output if _]
+
+    def _emergency_day_outages(
+        self, start_date: dt.datetime, end_date: dt.datetime
+    ) -> list[PlannedOutageEvent]:
+        """
+        Return the DTEK outages of the emergency days that overlap the range.
+
+        Yasno gives the hours of each other day itself. Thus an outage across the
+        midnight counts only until the end of the emergency day.
+        """
+        if self._dtek_api is None:
+            return []
+        output: list[PlannedOutageEvent] = []
+        for day in self.api.emergency_days():
+            next_day = day + dt.timedelta(days=1)
+            start, end = max(start_date, day), min(end_date, next_day)
+            if start < end:
+                output.extend(
+                    replace(
+                        outage,
+                        start=max(outage.start, day),
+                        end=min(outage.end, next_day),
+                    )
+                    for outage in self._dtek_api.get_events(start, end)
+                )
+        return output
 
     def _event_to_state(self, event: CalendarEvent | None) -> ConnectivityState | None:
         """Map event to connectivity state."""

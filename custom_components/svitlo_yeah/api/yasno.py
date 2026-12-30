@@ -615,6 +615,14 @@ class YasnoApi:
                 )
         return _in_range(events, start_date, end_date)
 
+    def emergency_days(self) -> list[datetime]:
+        """Return the Kyiv midnight of each day with emergency outages of the group."""
+        return [
+            day_dt
+            for status, _, day_dt in self._days()
+            if status == YasnoPlannedOutageDayStatus.STATUS_EMERGENCY_SHUTDOWNS.value
+        ]
+
     def get_scheduled_events(
         self, start_date: datetime, end_date: datetime
     ) -> list[PlannedOutageEvent]:
