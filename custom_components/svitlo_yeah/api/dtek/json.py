@@ -120,11 +120,7 @@ def _with_later_days(fact: dict, last: dict) -> dict:
 
 
 def _is_data_sufficiently_fresh(json_data: dict) -> bool:
-    """
-    Check if update_dt is within DTEK_FRESH_DATA_DAYS days.
-
-    A source can give a schedule without its update time. Then the days decide.
-    """
+    """Check the age of the update time, or the days when the source gives no time."""
     parsed_dt = _parse_update_dt(json_data.get("update"))
     if parsed_dt is None:
         return _reaches_today(json_data)
