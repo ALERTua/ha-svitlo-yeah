@@ -194,6 +194,40 @@ class TestJsonDtekAPIStaleData:
             assert api.data is None
 
 
+class TestJsonDtekAPIPreset:
+    """Test which weekly schedule stays after an answer."""
+
+    @staticmethod
+    def _preset(hours: dict, name: str) -> dict:
+        return {"data": {"GPV1.1": {"1": hours}}, "sch_names": {"GPV1.1": name}}
+
+    async def _fetch(self, api, *presets: dict | None) -> None:
+        for preset in presets:
+            payload = _payload(datetime.now(UTC)) | {"preset": preset}
+            set_session_responses(api, [make_response(payload)])
+            assert await api.fetch_data() is FetchResult.FRESH
+
+    @pytest.mark.parametrize("without_hours", ["empty_days", "empty", "null"])
+    async def test_a_preset_without_hours_keeps_the_last_one(self, api, without_hours):
+        """The weekly schedule stays until the source gives a new one."""
+        last = self._preset({"10": "maybe"}, "last")
+        new = {"empty_days": self._preset({}, "new"), "empty": {}, "null": None}
+        await self._fetch(api, last, new[without_hours])
+        assert api.preset_data == last
+
+    async def test_a_preset_with_hours_replaces_the_last_one(self, api):
+        """A new weekly schedule comes through."""
+        new = self._preset({"11": "maybe"}, "new")
+        await self._fetch(api, self._preset({"10": "maybe"}, "last"), new)
+        assert api.preset_data == new
+
+    async def test_presets_without_hours_replace_each_other(self, api):
+        """A source that never gives the hours still gives its new names."""
+        new = self._preset({}, "new")
+        await self._fetch(api, self._preset({}, "last"), new)
+        assert api.preset_data == new
+
+
 class TestJsonDtekAPIAttention:
     """Test the warning of the DTEK site that some feeds give as `attention`."""
 

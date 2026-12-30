@@ -75,6 +75,14 @@ def usable_preset(preset: object) -> dict:
     return preset
 
 
+def _has_hours(preset: dict | None) -> bool:
+    """Return whether a weekly preset has the hours of at least one day."""
+    groups = (preset or {}).get("data")
+    return isinstance(groups, dict) and any(
+        any(days.values()) for days in groups.values()
+    )
+
+
 def attention_text(value: object) -> str | None:
     """
     Return the text of the «Шановні клієнти!» window of the DTEK site, or None.
@@ -114,7 +122,10 @@ class DtekAPIJson(DtekAPIBase):
     def _adopt(self, json_data: dict) -> None:
         """Take the schedule and the DTEK warning of one answer."""
         self.data = json_data["fact"]
-        self.preset_data = usable_preset(json_data.get("preset"))
+        preset = usable_preset(json_data.get("preset"))
+        # A weekly schedule without hours does not replace one that has them
+        if _has_hours(preset) or not _has_hours(self.preset_data):
+            self.preset_data = preset
         self._take_attention(json_data)
 
     def _take_attention(self, json_data: dict) -> None:
