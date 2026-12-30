@@ -94,11 +94,23 @@ def attention_text(value: object) -> str | None:
     return None
 
 
+def _reaches_today(fact: dict) -> bool:
+    """Return whether a fact schedule has the current day in Kyiv or a later one."""
+    today = datetime.now(TZ_UA).date()
+    # "data" is a list while the source publishes no outages
+    day_starts = map(fact_day_start, fact.get("data") or ())
+    return any(start is not None and start.date() >= today for start in day_starts)
+
+
 def _is_data_sufficiently_fresh(json_data: dict) -> bool:
-    """Check if update_dt is within DTEK_FRESH_DATA_DAYS days."""
+    """
+    Check if update_dt is within DTEK_FRESH_DATA_DAYS days.
+
+    A source can give a schedule without its update time. Then the days decide.
+    """
     parsed_dt = _parse_update_dt(json_data.get("update"))
     if parsed_dt is None:
-        return False
+        return _reaches_today(json_data)
     age_days = (datetime.now(UTC) - parsed_dt).days
     return age_days <= DTEK_FRESH_DATA_DAYS
 
@@ -163,8 +175,10 @@ class DtekAPIJson(DtekAPIBase):
                     return FetchResult.FRESH
 
                 candidate_dt = _parse_update_dt(fact.get("update"))
-                if candidate_dt is not None and (
-                    stale_update_dt is None or candidate_dt > stale_update_dt
+                # An answer without a time counts only until one with a time comes
+                if stale_answer is None or (
+                    candidate_dt is not None
+                    and (stale_update_dt is None or candidate_dt > stale_update_dt)
                 ):
                     stale_answer = json_data
                     stale_update_dt = candidate_dt

@@ -771,7 +771,7 @@ class IntegrationConfigFlow(ConfigFlow, domain=DOMAIN):
                     self._stale_updated = (
                         updated.astimezone(TZ_UA).strftime("%d.%m.%Y %H:%M")
                         if updated
-                        else ""
+                        else "—"
                     )
                     # noinspection PyTypeChecker
                     return await self.async_step_stale_confirm()

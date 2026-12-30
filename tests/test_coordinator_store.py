@@ -143,6 +143,35 @@ async def test_stale_dtek_data_stays_out_of_the_store(
     await _unload(hass, entry)
 
 
+async def test_schedule_without_an_update_time_keeps_the_weekly_schedule(
+    hass, aioclient_mock, hass_storage
+):
+    """The backup of a feed gives the day, but no update time and no weekly hours."""
+    weekly = {"data": {"GPV1.1": {str(day): {"10": "maybe"} for day in range(1, 8)}}}
+    old_fact = {"data": {}, "update": "01.01.2026 00:00"}
+    fact = fact_with_an_outage_today(datetime.now(UTC)) | {"update": None}
+    for url in KYIV_REGION_URLS:
+        aioclient_mock.get(
+            url, json={"fact": fact, "preset": {"data": {"GPV1.1": {"1": {}}}}}
+        )
+    entry = MockConfigEntry(domain=DOMAIN, data=DTEK_KYIV_REGION_1_1)
+    entry.add_to_hass(hass)
+    hass_storage[store_key(entry.entry_id)] = _kept(
+        {"fact": old_fact, "preset": weekly}
+    )
+
+    coordinator = await _set_up(hass, entry)
+
+    assert coordinator.current_state == ConnectivityState.STATE_PLANNED_OUTAGE
+    assert coordinator.schedule_updated_on is None
+    assert coordinator.last_fetch_failed is False
+    now = dt_utils.now()
+    assert coordinator.get_scheduled_events_between(now, now + timedelta(days=7))
+    kept = hass_storage[store_key(entry.entry_id)]["data"]
+    assert kept["source"] == {"fact": fact, "preset": weekly}
+    await _unload(hass, entry)
+
+
 async def test_restart_without_an_answer_shows_the_kept_schedule(
     hass, aioclient_mock, hass_storage
 ):

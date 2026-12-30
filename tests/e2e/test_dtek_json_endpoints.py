@@ -58,8 +58,11 @@ class TestJsonDtekAPIRealEndpoints:
             assert len(groups), f"no groups while getting info for {provider_key}"
 
             api.group = groups[0]
-            updated_on = api.get_updated_on()
-            assert updated_on, f"no updated_on while getting info for {provider_key}"
+            # A source can give a schedule without its update time
+            if api.data["update"]:
+                assert api.get_updated_on(), (
+                    f"no updated_on while getting info for {provider_key}"
+                )
         finally:
             await api.session.close()
 
