@@ -92,30 +92,25 @@ def _parse_group_hours(
         key = get_key(hour)
         status = group_hours.get(key, "yes")
 
-        prev_key = get_key(hour - 1) if hour > 0 else None
-        next_key = get_key(hour + 1) if hour < LAST_HOUR else None
-
-        prev_status = group_hours.get(prev_key, "yes") if prev_key else "yes"
-        next_status = group_hours.get(next_key, "yes") if next_key else "yes"
-
         if status == "yes":
             if outage_start is not None:
                 ranges.append((outage_start, safe_time(hour)))
                 outage_start = None
-        elif status in ("second", "msecond"):
-            if prev_status == "yes" or (
-                prev_status in ("first", "mfirst") and outage_start is None
-            ):
-                # Start new outage at 30 minutes
+        elif status == "second":
+            # The first half of this hour has power, so an open outage ends here
+            if outage_start is not None:
+                ranges.append((outage_start, safe_time(hour)))
+            outage_start = safe_time(hour, 30)
+        elif status == "msecond":
+            # After an outage, the Poltava feed also means no power in the first half
+            if outage_start is None:
                 outage_start = safe_time(hour, 30)
-            elif outage_start is None:
-                # Continue from previous outage, start at beginning of hour
-                outage_start = safe_time(hour)
         elif status in ("first", "mfirst"):
             if outage_start is None:
                 outage_start = safe_time(hour)
-            if next_status == "yes" or (next_status in ("second", "msecond")):
-                # End outage at 30 minutes
+            next_status = group_hours.get(get_key(hour + 1), "yes")
+            # Only a definite status is sure that the second half has power
+            if status == "first" or next_status in ("yes", "second", "msecond"):
                 ranges.append((outage_start, safe_time(hour, 30)))
                 outage_start = None
         elif status in ("no", "maybe") and outage_start is None:

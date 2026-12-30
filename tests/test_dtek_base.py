@@ -1,6 +1,7 @@
 """Tests for DTEK base API functionality."""
 
 import datetime as dt
+import itertools
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -475,6 +476,55 @@ class TestDtekAPIBaseParseGroupHours:
         """Test parsing various group hour patterns."""
         result = _parse_group_hours(group_hours)
         assert result == expected
+
+
+class TestDtekAPIBaseHalfHours:
+    """Half an hour with power between two outages keeps them apart."""
+
+    @staticmethod
+    def _by_slots(statuses: tuple[str, ...]) -> list[tuple[dt.time, dt.time]]:
+        """Read the hours from 10:00 as half-hour slots, apart from the parser."""
+        halves = {"yes": "11", "no": "00", "first": "01", "second": "10"}
+        slots = "1" + "".join(halves[status] for status in statuses) + "1"
+        times = [dt.time(9 + (i + 1) // 2, (i + 1) % 2 * 30) for i in range(len(slots))]
+        starts = [i for i in range(1, len(slots)) if slots[i - 1 : i + 1] == "10"]
+        ends = [i for i in range(1, len(slots)) if slots[i - 1 : i + 1] == "01"]
+        return [(times[s], times[e]) for s, e in zip(starts, ends, strict=True)]
+
+    @pytest.mark.parametrize("zero_based", [False, True], ids=["1-24", "0-23"])
+    def test_definite_statuses_mean_their_half_hours(self, zero_based):
+        """No status depends on the hours around it, in any run of four hours."""
+        first_key = 10 if zero_based else 11
+        for statuses in itertools.product(("yes", "no", "first", "second"), repeat=4):
+            hours = {str(first_key + i): status for i, status in enumerate(statuses)}
+            if zero_based:
+                hours["0"] = "yes"
+            assert _parse_group_hours(hours) == self._by_slots(statuses), statuses
+
+    def test_a_day_of_kyiv_oblast(self):
+        """Group 4.2 on 2026-12-30 had power from 03:30 to 04:00."""
+        hours = {str(hour): "no" for hour in range(1, 25)}
+        hours |= {"4": "first", "16": "first", "17": "yes"}
+        assert _parse_group_hours(hours) == [
+            (dt.time(0, 0), dt.time(3, 30)),
+            (dt.time(4, 0), dt.time(15, 30)),
+            (dt.time(17, 0), dt.time(23, 59, 59)),
+        ]
+
+    def test_a_day_of_poltava(self):
+        """
+        Group 1.2 on 2026-12-30: the possible half hour prolongs an outage.
+
+        The site of the company had an outage until 10:30 and until 16:30, and then
+        half an hour for switching. The feed gives «msecond» for these two hours.
+        """
+        hours = {"9": "msecond", "10": "second", "11": "msecond"}
+        hours |= {"13": "second", "14": "no", "15": "no", "16": "no", "17": "msecond"}
+        assert _parse_group_hours(hours) == [
+            (dt.time(8, 30), dt.time(9, 0)),
+            (dt.time(9, 30), dt.time(11, 0)),
+            (dt.time(12, 30), dt.time(17, 0)),
+        ]
 
 
 class TestDtekAPIBaseParsePresetGroupHours:
@@ -969,10 +1019,11 @@ class TestDtekAPIBaseEventMerging:
 class TestDtekAPIBaseUnusualDays:
     """The parser keeps going through a status or a day that it does not expect."""
 
-    def test_second_half_after_an_unknown_status_starts_at_the_full_hour(self):
-        """A «second» after an unknown status opens the outage at the full hour."""
-        assert _parse_group_hours({"13": "?", "14": "second"}) == [
-            (dt.time(13, 0), dt.time(14, 0))
+    @pytest.mark.parametrize("status", ["second", "msecond"])
+    def test_second_half_after_an_unknown_status_starts_at_the_half_hour(self, status):
+        """An unknown status opens no outage, so the outage starts at the half hour."""
+        assert _parse_group_hours({"13": "?", "14": status}) == [
+            (dt.time(13, 30), dt.time(14, 0))
         ]
 
     def test_day_without_the_group_has_no_events(self, api, sample_data):
